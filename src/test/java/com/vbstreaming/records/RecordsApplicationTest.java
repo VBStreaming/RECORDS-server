@@ -1,0 +1,214 @@
+package com.vbstreaming.records;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import java.util.Base64;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import com.vbstreaming.records.domain.notification.entity.Notification;
+import com.vbstreaming.records.domain.notification.repository.NotificationRepository;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Testcontainers
+class RecordsApplicationTest {
+    @Container
+    @ServiceConnection
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
+
+    @Autowired MockMvc mvc;
+    @Autowired NotificationRepository notificationRepository;
+
+    @DynamicPropertySource
+    static void database(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", postgres::getJdbcUrl);
+        registry.add("spring.datasource.username", postgres::getUsername);
+        registry.add("spring.datasource.password", postgres::getPassword);
+    }
+
+    @Test
+    void signupLoginAndProtectedEndpointUseEnvelope() throws Exception {
+        mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON).content("""
+                {"name":"테스트학생","email":"student@example.com","studentNumber":"10311","password":"example-password"}
+                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.email").value("student@example.com"))
+                .andExpect(jsonPath("$.data.password").doesNotExist());
+
+        String response = mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
+                {"email":"student@example.com","password":"example-password"}
+                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").isString())
+                .andReturn().getResponse().getContentAsString();
+        String token = response.replaceFirst(".*\\\"accessToken\\\":\\\"([^\\\"]+).*", "$1");
+        mvc.perform(get("/users/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.studentNumber").value("10311"));
+    }
+
+    @Test
+    void healthReadinessUsesFlywayDatabase() throws Exception {
+        mvc.perform(get("/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openapi").value("3.1.0"))
+                .andExpect(jsonPath("$.paths['/assignments']").exists());
+    }
+
+    @Test
+    void assignmentAccessIsScopedToAuthenticatedUser() throws Exception {
+        String ownerToken = tokenFor("owner@example.com", "10312");
+        String assignment = mvc.perform(post("/assignments").header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"title":"수학 프린트","subject":"MATH","dueAt":"2030-08-08T23:00:00+09:00"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.deadlineLabel").value("D-" + java.time.temporal.ChronoUnit.DAYS.between(
+                        java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")), java.time.LocalDate.of(2030, 8, 8))))
+                .andReturn().getResponse().getContentAsString();
+        String assignmentId = assignment.replaceFirst(".*\\\"id\\\":\\\"([^\\\"]+).*", "$1");
+        String otherToken = tokenFor("other@example.com", "10313");
+        mvc.perform(get("/assignments/" + assignmentId).header("Authorization", "Bearer " + otherToken))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("ASSIGNMENT_NOT_FOUND"));
+        mvc.perform(get("/users/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("WWW-Authenticate", "Bearer"))
+                .andExpect(jsonPath("$.error.code").value("INVALID_TOKEN"));
+    }
+
+    @Test
+    void routingAndDisabledExtractionUseApiEnvelope() throws Exception {
+        String token = tokenFor("extraction@example.com", "10316");
+        mvc.perform(get("/not-an-api").header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+        mvc.perform(post("/health"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.error.code").value("METHOD_NOT_ALLOWED"));
+
+        MockMultipartFile image = new MockMultipartFile("image", "task.png", "image/png", Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="));
+        mvc.perform(multipart("/assignment-extractions").file(image).header("Authorization", "Bearer " + token))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.error.code").value("AI_EXTRACTION_DISABLED"));
+    }
+
+    @Test
+    void explicitNullPatchIsRejectedAndDeleteHasNoBody() throws Exception {
+        String token = tokenFor("mutation@example.com", "10317");
+        String assignment = mvc.perform(post("/assignments").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"title":"삭제할 과제","subject":"ETC","dueAt":"2030-08-08T23:00:00+09:00"}
+                                """))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String assignmentId = assignment.replaceFirst(".*\\\"id\\\":\\\"([^\\\"]+).*", "$1");
+        mvc.perform(patch("/assignments/" + assignmentId).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"title\":null}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+        mvc.perform(delete("/assignments/" + assignmentId).header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+    }
+
+    @Test
+    void notificationSchedulesFollowDeadlineAndPreferenceChanges() throws Exception {
+        String token = tokenFor("notifications@example.com", "10318");
+        LocalDate dueDate = LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(10);
+        String assignment = mvc.perform(post("/assignments").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"title":"알림 테스트","subject":"수학","dueAt":"%sT23:00:00+09:00"}
+                                """.formatted(dueDate)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String assignmentId = assignment.replaceFirst(".*\\\"id\\\":\\\"([^\\\"]+).*", "$1");
+
+        List<Notification> initial = notificationRepository.findAll().stream()
+                .filter(notification -> notification.getAssignmentId().toString().equals(assignmentId)).toList();
+        assertEquals(4, initial.size());
+        assertTrue(initial.stream().anyMatch(notification -> notification.getOffsetMinutes() == -1));
+        assertTrue(initial.stream().anyMatch(notification -> notification.getOffsetMinutes() == 0));
+        assertTrue(initial.stream().anyMatch(notification -> notification.getOffsetMinutes() == 60));
+
+        mvc.perform(get("/notifications/preferences").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.beforeDeadlineMinutes").value(60));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/notifications/preferences")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"beforeDeadlineMinutes\":30}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.beforeDeadlineMinutes").value(30));
+
+        List<Notification> changedPreference = notificationRepository.findAll().stream()
+                .filter(notification -> notification.getAssignmentId().toString().equals(assignmentId)).toList();
+        assertEquals(4, changedPreference.size());
+        assertTrue(changedPreference.stream().anyMatch(notification -> notification.getOffsetMinutes() == 30));
+        assertTrue(changedPreference.stream().noneMatch(notification -> notification.getOffsetMinutes() == 60));
+
+        LocalDate changedDate = dueDate.plusDays(1);
+        mvc.perform(patch("/assignments/" + assignmentId).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dueAt\":\"%sT22:00:00+09:00\"}".formatted(changedDate)))
+                .andExpect(status().isOk());
+        assertTrue(notificationRepository.findAll().stream()
+                .filter(notification -> notification.getAssignmentId().toString().equals(assignmentId))
+                .allMatch(notification -> notification.getDueAt().toString().startsWith(changedDate.toString())));
+    }
+
+    @Test
+    void validationErrorsReturnHowmuchStyleDetailsForWebApp() throws Exception {
+        mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"name":"테스트","email":"g@g..coom","studentNumber":"5555","password":"1234567890"}
+                        """))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.data").doesNotExist())
+                .andExpect(jsonPath("$.error.status").value(422))
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.error.message").value("요청 값이 올바르지 않습니다."))
+                .andExpect(jsonPath("$.error.details.email").exists())
+                .andExpect(jsonPath("$.error.details.studentNumber").exists());
+    }
+
+    private String tokenFor(String email, String studentNumber) throws Exception {
+        mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON).content("""
+                {"name":"테스트학생","email":"%s","studentNumber":"%s","password":"example-password"}
+                """.formatted(email, studentNumber))).andExpect(status().isCreated());
+        String response = mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
+                {"email":"%s","password":"example-password"}
+                """.formatted(email))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return response.replaceFirst(".*\\\"accessToken\\\":\\\"([^\\\"]+).*", "$1");
+    }
+}
