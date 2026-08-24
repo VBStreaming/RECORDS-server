@@ -29,4 +29,6 @@ global/config · global/response · global/exception · global/security
 - `domain/<feature>`: 기능별 Controller·Service·Repository·Entity·DTO
 - `global`: 설정, 응답 envelope, 예외 처리, 인증 공통 코드
 
+인증 API는 `POST /auth/signup`, `POST /auth/login`, `POST /auth/refresh`, `GET /users/me`를 제공한다. Refresh Token은 DB에서 일회성으로 소비되며 rotation 시 새 access·refresh token 쌍을 발급한다.
+
 Lombok은 생성자 주입(`@RequiredArgsConstructor`), 엔티티 접근자와 JPA 기본 생성자(`@Getter`, `@NoArgsConstructor`), 변경 필드 접근자(`@Setter`)에 사용한다.
