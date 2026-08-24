@@ -1,1 +1,32 @@
-# RECORDS-server
+# RECORDS Spring server
+
+현재 FastAPI HTTP 계약을 유지하는 Spring Boot 4.1 서버다. 로컬 환경은 Java 21과 Docker를 사용한다.
+
+```bash
+docker compose up -d db
+docker compose exec db createdb -U records records_spring 2>/dev/null || true
+export JWT_SECRET_KEY=test-only-secret-key-with-at-least-32-bytes
+./gradlew clean test bootJar
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:54330/records_spring \
+SPRING_DATASOURCE_USERNAME=records SPRING_DATASOURCE_PASSWORD=records \
+./gradlew bootRun
+```
+
+`records_spring`은 기존 FastAPI `records` 데이터베이스와 분리한 Spring 전용 DB다. 서버는 `http://localhost:8001`에서 실행되고, Flyway가 빈 DB에 `users`와 `assignments`를 적용한다. AI 추출은 `AI_EXTRACTION_ENABLED=false`가 기본이며, 활성화할 때만 `OPENAI_API_KEY`를 주입한다.
+
+## Architecture
+
+기능 코드와 공통 설정을 분리한 3계층 구조를 사용한다.
+
+```text
+domain/<feature>/controller  ->  service  ->  repository
+             |                    |             |
+            dto                 entity       Spring Data JPA
+
+global/config · global/response · global/exception · global/security
+```
+
+- `domain/<feature>`: 기능별 Controller·Service·Repository·Entity·DTO
+- `global`: 설정, 응답 envelope, 예외 처리, 인증 공통 코드
+
+Lombok은 생성자 주입(`@RequiredArgsConstructor`), 엔티티 접근자와 JPA 기본 생성자(`@Getter`, `@NoArgsConstructor`), 변경 필드 접근자(`@Setter`)에 사용한다.
