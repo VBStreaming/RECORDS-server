@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:54330/records_spring}
+    username: ${SPRING_DATASOURCE_USERNAME:records}
+    password: ${SPRING_DATASOURCE_PASSWORD:records}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+jwt:
+  secret: ${JWT_SECRET_KEY:local-development-secret-key-with-at-least-32-bytes}

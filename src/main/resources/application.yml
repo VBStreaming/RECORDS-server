@@ -1,0 +1,57 @@
+server:
+  port: ${PORT:8001}
+spring:
+  application:
+    name: records-server
+  profiles:
+    default: local
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        format_sql: false
+        default_batch_fetch_size: 100
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui
+management:
+  endpoints:
+    web:
+      base-path: /
+      exposure:
+        include: health
+      path-mapping:
+        health: health
+  endpoint:
+    health:
+      show-details: never
+records:
+  cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  ai-extraction-enabled: ${AI_EXTRACTION_ENABLED:false}
+  openai-api-key: ${OPENAI_API_KEY:}
+  openai-model: ${OPENAI_MODEL:gpt-5-nano}
+  openai-image-detail: ${OPENAI_IMAGE_DETAIL:low}
+  openai-max-output-tokens: ${OPENAI_MAX_OUTPUT_TOKENS:2000}
+  openai-max-requests: ${OPENAI_MAX_REQUESTS:14}
+  notifications:
+    enabled: ${NOTIFICATIONS_ENABLED:true}
+    poll-interval-ms: ${NOTIFICATIONS_POLL_INTERVAL_MS:30000}
+jwt:
+  secret: ${JWT_SECRET_KEY:}
+  access-expiration: ${JWT_ACCESS_EXPIRATION:1800}
+  refresh-expiration: ${JWT_REFRESH_EXPIRATION:1209600}
