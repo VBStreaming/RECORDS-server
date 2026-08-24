@@ -53,7 +53,7 @@ public class SecurityConfig {
                                 ErrorResponse.of(403, CommonStatusCode.FORBIDDEN.getCode(), CommonStatusCode.FORBIDDEN.getMessage()))))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers("/health", "/auth/signup", "/auth/login",
+                        .requestMatchers("/health", "/auth/signup", "/auth/login", "/auth/refresh",
                                 "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)

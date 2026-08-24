@@ -67,11 +67,32 @@ class RecordsApplicationTest {
                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.accessToken").isString())
+                .andExpect(jsonPath("$.data.refreshToken").isString())
+                .andExpect(jsonPath("$.data.refreshExpiresIn").value(1209600))
                 .andReturn().getResponse().getContentAsString();
         String token = response.replaceFirst(".*\\\"accessToken\\\":\\\"([^\\\"]+).*", "$1");
+        String refreshToken = response.replaceFirst(".*\\\"refreshToken\\\":\\\"([^\\\"]+).*", "$1");
         mvc.perform(get("/users/me").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.studentNumber").value("10311"));
+
+        String rotated = mvc.perform(post("/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"" + refreshToken + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").isString())
+                .andExpect(jsonPath("$.data.refreshToken").isString())
+                .andReturn().getResponse().getContentAsString();
+        String rotatedAccessToken = rotated.replaceFirst(".*\\\"accessToken\\\":\\\"([^\\\"]+).*", "$1");
+        String rotatedRefreshToken = rotated.replaceFirst(".*\\\"refreshToken\\\":\\\"([^\\\"]+).*", "$1");
+        mvc.perform(get("/users/me").header("Authorization", "Bearer " + rotatedAccessToken))
+                .andExpect(status().isOk());
+        mvc.perform(post("/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"" + refreshToken + "\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("INVALID_TOKEN"));
+        mvc.perform(post("/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"" + rotatedRefreshToken + "\"}"))
+                .andExpect(status().isOk());
     }
 
     @Test

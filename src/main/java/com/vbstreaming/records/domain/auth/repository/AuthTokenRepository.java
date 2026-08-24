@@ -8,4 +8,5 @@ public interface AuthTokenRepository {
     String createAccessToken(User user);
     String createRefreshToken(User user);
     Optional<JwtPayload> parsePayload(String token);
+    boolean consumeRefreshToken(JwtPayload payload);
 }

@@ -28,4 +28,9 @@ public class AuthController {
     ApiResponse<AuthDtos.TokenResponse> login(@Valid @RequestBody AuthDtos.LoginRequest request) {
         return ApiResponse.success(auth.login(request));
     }
+
+    @PostMapping("/auth/refresh")
+    ApiResponse<AuthDtos.TokenResponse> refresh(@Valid @RequestBody AuthDtos.RefreshRequest request) {
+        return ApiResponse.success(auth.refresh(request));
+    }
 }
