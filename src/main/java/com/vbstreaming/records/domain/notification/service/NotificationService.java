@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class NotificationService {
     private static final ZoneId KOREA_ZONE = ZoneId.of("Asia/Seoul");
+    private static final LocalTime D_MINUS_7_TIME = LocalTime.of(7, 0);
     private static final LocalTime D_MINUS_4_TIME = LocalTime.of(7, 0);
     private static final LocalTime D_MINUS_1_TIME = LocalTime.of(7, 0);
     private static final LocalTime D_DAY_TIME = LocalTime.of(7, 30);
@@ -38,13 +39,13 @@ public class NotificationService {
 
     @Transactional
     public void rebuildForAssignment(Assignment assignment) {
-        notifications.deleteByAssignmentId(assignment.getId());
+        notifications.deletePendingByAssignmentId(assignment.getId());
         if (assignment.getCompletedAt() == null) addSchedules(assignment, preferenceFor(assignment.getUserId()), Instant.now(clock));
     }
 
     @Transactional
     public void cancelPendingForAssignment(UUID assignmentId) {
-        notifications.deleteByAssignmentId(assignmentId);
+        notifications.deletePendingByAssignmentId(assignmentId);
     }
 
     @Transactional(readOnly = true)
@@ -89,7 +90,7 @@ public class NotificationService {
                 .orElseGet(() -> new NotificationPreference(userId, DEFAULT_BEFORE_DEADLINE_MINUTES, now));
         preference.update(beforeDeadlineMinutes, now);
         preferences.save(preference);
-        notifications.deleteByUserId(userId);
+        notifications.deletePendingByUserId(userId);
         assignments.findByUserIdAndCompletedAtIsNullAndDueAtAfter(userId, now)
                 .forEach(assignment -> addSchedules(assignment, preference, now));
         return NotificationDtos.PreferencesResponse.from(preference);
@@ -112,6 +113,8 @@ public class NotificationService {
         LocalDate dueDate = dueAt.atZone(KOREA_ZONE).toLocalDate();
         LocalDate today = now.atZone(KOREA_ZONE).toLocalDate();
         List<Notification> schedules = new ArrayList<>();
+        addIfRelevant(schedules, assignment, NotificationType.D_MINUS_7, -7,
+                at(dueDate.minusDays(7), D_MINUS_7_TIME), dueDate.minusDays(7), today, now);
         addIfRelevant(schedules, assignment, NotificationType.D_MINUS_4, -4,
                 at(dueDate.minusDays(4), D_MINUS_4_TIME), dueDate.minusDays(4), today, now);
         addIfRelevant(schedules, assignment, NotificationType.D_MINUS_1, -1,
@@ -145,6 +148,7 @@ public class NotificationService {
 
     private static String label(NotificationType type) {
         return switch (type) {
+            case D_MINUS_7 -> "마감까지 7일 남았습니다";
             case D_MINUS_4 -> "마감까지 4일 남았습니다";
             case D_MINUS_1 -> "마감이 내일입니다";
             case D_DAY -> "오늘 마감입니다";

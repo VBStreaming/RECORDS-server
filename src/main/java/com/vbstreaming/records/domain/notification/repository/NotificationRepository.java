@@ -23,10 +23,10 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
     long countByUserIdAndDeliveredAtIsNotNullAndReadAtIsNull(UUID userId);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("delete from Notification n where n.assignmentId = :assignmentId")
-    int deleteByAssignmentId(@Param("assignmentId") UUID assignmentId);
+    @Query("delete from Notification n where n.assignmentId = :assignmentId and n.deliveredAt is null")
+    int deletePendingByAssignmentId(@Param("assignmentId") UUID assignmentId);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("delete from Notification n where n.userId = :userId")
-    int deleteByUserId(@Param("userId") UUID userId);
+    @Query("delete from Notification n where n.userId = :userId and n.deliveredAt is null")
+    int deletePendingByUserId(@Param("userId") UUID userId);
 }

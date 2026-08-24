@@ -29,6 +29,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import com.vbstreaming.records.domain.notification.entity.Notification;
 import com.vbstreaming.records.domain.notification.repository.NotificationRepository;
+import com.vbstreaming.records.domain.notification.service.NotificationService;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -44,6 +46,7 @@ class RecordsApplicationTest {
 
     @Autowired MockMvc mvc;
     @Autowired NotificationRepository notificationRepository;
+    @Autowired NotificationService notificationService;
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
@@ -177,7 +180,8 @@ class RecordsApplicationTest {
 
         List<Notification> initial = notificationRepository.findAll().stream()
                 .filter(notification -> notification.getAssignmentId().toString().equals(assignmentId)).toList();
-        assertEquals(4, initial.size());
+        assertEquals(5, initial.size());
+        assertTrue(initial.stream().anyMatch(notification -> notification.getOffsetMinutes() == -7));
         assertTrue(initial.stream().anyMatch(notification -> notification.getOffsetMinutes() == -1));
         assertTrue(initial.stream().anyMatch(notification -> notification.getOffsetMinutes() == 0));
         assertTrue(initial.stream().anyMatch(notification -> notification.getOffsetMinutes() == 60));
@@ -194,7 +198,7 @@ class RecordsApplicationTest {
 
         List<Notification> changedPreference = notificationRepository.findAll().stream()
                 .filter(notification -> notification.getAssignmentId().toString().equals(assignmentId)).toList();
-        assertEquals(4, changedPreference.size());
+        assertEquals(5, changedPreference.size());
         assertTrue(changedPreference.stream().anyMatch(notification -> notification.getOffsetMinutes() == 30));
         assertTrue(changedPreference.stream().noneMatch(notification -> notification.getOffsetMinutes() == 60));
 
@@ -206,6 +210,25 @@ class RecordsApplicationTest {
         assertTrue(notificationRepository.findAll().stream()
                 .filter(notification -> notification.getAssignmentId().toString().equals(assignmentId))
                 .allMatch(notification -> notification.getDueAt().toString().startsWith(changedDate.toString())));
+    }
+
+    @Test
+    void dueNotificationsAreDeliveredByTheSchedulerService() throws Exception {
+        String token = tokenFor("notification-delivery@example.com", "10319");
+        Instant dueAt = Instant.now().plusSeconds(300);
+        String assignment = mvc.perform(post("/assignments").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"title":"곧 마감되는 과제","subject":"수학","dueAt":"%s"}
+                                """.formatted(dueAt)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String assignmentId = assignment.replaceFirst(".*\\\"id\\\":\\\"([^\\\"]+).*", "$1");
+
+        notificationService.deliverDue();
+
+        assertTrue(notificationRepository.findAll().stream()
+                .filter(notification -> notification.getAssignmentId().toString().equals(assignmentId))
+                .anyMatch(notification -> notification.getDeliveredAt() != null));
     }
 
     @Test
