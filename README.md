@@ -31,4 +31,6 @@ global/config · global/response · global/exception · global/security
 
 인증 API는 `POST /auth/signup`, `POST /auth/login`, `POST /auth/refresh`, `GET /users/me`를 제공한다. Refresh Token은 DB에서 일회성으로 소비되며 rotation 시 새 access·refresh token 쌍을 발급한다.
 
+개발 인수인계와 현재 이슈는 [`docs/developer-handoff.md`](docs/developer-handoff.md), 알림·FCM 계약은 [`docs/notifications.md`](docs/notifications.md)에서 확인한다.
+
 Lombok은 생성자 주입(`@RequiredArgsConstructor`), 엔티티 접근자와 JPA 기본 생성자(`@Getter`, `@NoArgsConstructor`), 변경 필드 접근자(`@Setter`)에 사용한다.
