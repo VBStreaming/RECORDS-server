@@ -3,12 +3,14 @@ package com.vbstreaming.records.domain.notification.controller;
 import com.vbstreaming.records.domain.auth.repository.CurrentActorProvider;
 import com.vbstreaming.records.domain.notification.dto.NotificationDtos;
 import com.vbstreaming.records.domain.notification.service.NotificationService;
+import com.vbstreaming.records.domain.notification.service.NotificationPushTokenService;
 import com.vbstreaming.records.global.response.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -23,6 +25,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class NotificationController {
     private final NotificationService service;
+    private final NotificationPushTokenService pushTokens;
     private final CurrentActorProvider currentActorProvider;
 
     @GetMapping
@@ -56,5 +59,11 @@ public class NotificationController {
     @PutMapping("/preferences")
     ApiResponse<NotificationDtos.PreferencesResponse> updatePreferences(@Valid @RequestBody NotificationDtos.UpdatePreferencesRequest request) {
         return ApiResponse.success(service.updatePreferences(currentActorProvider.getCurrentActor().userId(), request.beforeDeadlineMinutes()));
+    }
+
+    @PostMapping("/push-tokens")
+    ApiResponse<Void> registerPushToken(@Valid @RequestBody NotificationDtos.RegisterPushTokenRequest request) {
+        pushTokens.register(currentActorProvider.getCurrentActor().userId(), request.token());
+        return ApiResponse.success();
     }
 }
