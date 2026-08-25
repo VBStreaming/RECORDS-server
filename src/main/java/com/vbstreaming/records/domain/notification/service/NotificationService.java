@@ -16,6 +16,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -36,6 +37,7 @@ public class NotificationService {
     private final NotificationPreferenceRepository preferences;
     private final AssignmentRepository assignments;
     private final Clock clock;
+    private final Optional<FcmPushService> fcmPush;
 
     @Transactional
     public void rebuildForAssignment(Assignment assignment) {
@@ -100,8 +102,14 @@ public class NotificationService {
     public int deliverDue() {
         Instant now = Instant.now(clock);
         List<Notification> due = notifications.findTop100ByDeliveredAtIsNullAndScheduledAtLessThanEqualOrderByScheduledAtAsc(now);
-        due.forEach(notification -> notification.deliver(now));
-        return due.size();
+        int delivered = 0;
+        for (Notification notification : due) {
+            if (fcmPush.isEmpty() || fcmPush.get().send(notification)) {
+                notification.deliver(now);
+                delivered++;
+            }
+        }
+        return delivered;
     }
 
     private NotificationPreference preferenceFor(UUID userId) {

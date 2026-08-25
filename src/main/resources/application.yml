@@ -51,6 +51,8 @@ records:
   notifications:
     enabled: ${NOTIFICATIONS_ENABLED:true}
     poll-interval-ms: ${NOTIFICATIONS_POLL_INTERVAL_MS:30000}
+    fcm-enabled: ${FCM_ENABLED:false}
+    firebase-credentials-path: ${GOOGLE_APPLICATION_CREDENTIALS:service-accounts.json}
 jwt:
   secret: ${JWT_SECRET_KEY:}
   access-expiration: ${JWT_ACCESS_EXPIRATION:1800}
