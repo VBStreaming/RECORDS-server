@@ -17,6 +17,7 @@ WORKDIR /app
 COPY --from=build /app.jar /app/app.jar
 
 USER appuser
-EXPOSE 8000
+ENV SPRING_PROFILES_ACTIVE=prod
+EXPOSE 8001
 
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

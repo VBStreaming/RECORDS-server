@@ -4,3 +4,6 @@ build
 .idea
 *.iml
 README.md
+.env
+.env.*
+service-accounts*.json

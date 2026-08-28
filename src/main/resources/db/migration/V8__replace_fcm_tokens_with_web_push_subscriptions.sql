@@ -1,5 +1,3 @@
-ALTER TABLE notification_push_tokens RENAME TO notification_fcm_tokens;
-
 CREATE TABLE notification_push_subscriptions (
     id UUID PRIMARY KEY,
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
