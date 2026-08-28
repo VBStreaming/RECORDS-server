@@ -12,15 +12,22 @@ public record RecordsProperties(
         String openaiImageDetail,
         int openaiMaxOutputTokens,
         int openaiMaxRequests,
-        String firebaseCredentialsPath,
-        boolean fcmEnabled) {
+        NotificationsProperties notifications) {
     public RecordsProperties {
         corsAllowedOrigins = corsAllowedOrigins == null ? List.of("http://localhost:5173") : List.copyOf(corsAllowedOrigins);
         openaiModel = openaiModel == null ? "gpt-5-nano" : openaiModel;
         openaiImageDetail = openaiImageDetail == null ? "high" : openaiImageDetail;
         openaiMaxOutputTokens = openaiMaxOutputTokens == 0 ? 400 : openaiMaxOutputTokens;
         openaiMaxRequests = openaiMaxRequests == 0 ? 14 : openaiMaxRequests;
-        firebaseCredentialsPath = firebaseCredentialsPath == null || firebaseCredentialsPath.isBlank()
-                ? "service-accounts.json" : firebaseCredentialsPath;
+        notifications = notifications == null ? new NotificationsProperties(null, null, false, "", "", "mailto:admin@example.com") : notifications;
+    }
+
+    public record NotificationsProperties(Boolean enabled, Long pollIntervalMs, boolean webPushEnabled,
+                                           String vapidPublicKey, String vapidPrivateKey, String vapidSubject) {
+        public NotificationsProperties {
+            enabled = enabled == null ? true : enabled;
+            pollIntervalMs = pollIntervalMs == null ? 30000L : pollIntervalMs;
+            vapidSubject = vapidSubject == null || vapidSubject.isBlank() ? "mailto:admin@example.com" : vapidSubject;
+        }
     }
 }

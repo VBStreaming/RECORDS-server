@@ -31,9 +31,11 @@ dependencies {
     implementation("org.sejda.imageio:webp-imageio:0.1.6")
     implementation("com.drewnoakes:metadata-extractor:2.19.0")
     implementation("com.openai:openai-java:4.50.0")
-    implementation("com.google.firebase:firebase-admin:9.10.0")
+    implementation("nl.martijndwars:web-push:5.1.2")
+    implementation("org.apache.httpcomponents:httpcore:4.4.16")
+    implementation("org.bitbucket.b_c:jose4j:0.7.9")
     runtimeOnly("org.postgresql:postgresql")
-    runtimeOnly("org.bouncycastle:bcprov-jdk18on:1.80")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.80")
     runtimeOnly("io.jsonwebtoken:jjwt-impl:0.12.6")
     runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.12.6")
 

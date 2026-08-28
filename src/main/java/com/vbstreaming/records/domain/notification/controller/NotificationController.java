@@ -3,7 +3,7 @@ package com.vbstreaming.records.domain.notification.controller;
 import com.vbstreaming.records.domain.auth.repository.CurrentActorProvider;
 import com.vbstreaming.records.domain.notification.dto.NotificationDtos;
 import com.vbstreaming.records.domain.notification.service.NotificationService;
-import com.vbstreaming.records.domain.notification.service.NotificationPushTokenService;
+import com.vbstreaming.records.domain.notification.service.NotificationPushSubscriptionService;
 import com.vbstreaming.records.global.response.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -25,7 +25,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class NotificationController {
     private final NotificationService service;
-    private final NotificationPushTokenService pushTokens;
+    private final NotificationPushSubscriptionService pushSubscriptions;
     private final CurrentActorProvider currentActorProvider;
 
     @GetMapping
@@ -61,9 +61,9 @@ public class NotificationController {
         return ApiResponse.success(service.updatePreferences(currentActorProvider.getCurrentActor().userId(), request.beforeDeadlineMinutes()));
     }
 
-    @PostMapping("/push-tokens")
-    ApiResponse<Void> registerPushToken(@Valid @RequestBody NotificationDtos.RegisterPushTokenRequest request) {
-        pushTokens.register(currentActorProvider.getCurrentActor().userId(), request.token());
+    @PostMapping("/push-subscriptions")
+    ApiResponse<Void> registerPushSubscription(@Valid @RequestBody NotificationDtos.RegisterPushSubscriptionRequest request) {
+        pushSubscriptions.register(currentActorProvider.getCurrentActor().userId(), request);
         return ApiResponse.success();
     }
 }

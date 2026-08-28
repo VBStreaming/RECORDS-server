@@ -37,7 +37,7 @@ public class NotificationService {
     private final NotificationPreferenceRepository preferences;
     private final AssignmentRepository assignments;
     private final Clock clock;
-    private final Optional<FcmPushService> fcmPush;
+    private final Optional<WebPushService> webPush;
 
     @Transactional
     public void rebuildForAssignment(Assignment assignment) {
@@ -104,7 +104,7 @@ public class NotificationService {
         List<Notification> due = notifications.findTop100ByDeliveredAtIsNullAndScheduledAtLessThanEqualOrderByScheduledAtAsc(now);
         int delivered = 0;
         for (Notification notification : due) {
-            if (fcmPush.isEmpty() || fcmPush.get().send(notification)) {
+            if (webPush.isEmpty() || webPush.get().send(notification)) {
                 notification.deliver(now);
                 delivered++;
             }

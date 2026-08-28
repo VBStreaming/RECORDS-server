@@ -29,6 +29,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import com.vbstreaming.records.domain.notification.entity.Notification;
 import com.vbstreaming.records.domain.notification.repository.NotificationRepository;
+import com.vbstreaming.records.domain.notification.repository.NotificationPushSubscriptionRepository;
 import com.vbstreaming.records.domain.notification.service.NotificationService;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -46,6 +47,7 @@ class RecordsApplicationTest {
 
     @Autowired MockMvc mvc;
     @Autowired NotificationRepository notificationRepository;
+    @Autowired NotificationPushSubscriptionRepository pushSubscriptionRepository;
     @Autowired NotificationService notificationService;
 
     @DynamicPropertySource
@@ -229,6 +231,27 @@ class RecordsApplicationTest {
         assertTrue(notificationRepository.findAll().stream()
                 .filter(notification -> notification.getAssignmentId().toString().equals(assignmentId))
                 .anyMatch(notification -> notification.getDeliveredAt() != null));
+    }
+
+    @Test
+    void webPushSubscriptionUsesAuthenticatedOwnerAndValidatesEndpoint() throws Exception {
+        String token = tokenFor("web-push@example.com", "10320");
+        String p256dh = Base64.getUrlEncoder().withoutPadding().encodeToString(new byte[65]);
+        String auth = Base64.getUrlEncoder().withoutPadding().encodeToString(new byte[16]);
+        mvc.perform(post("/notifications/push-subscriptions").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"endpoint":"https://push.example/subscription-1","p256dh":"%s","auth":"%s"}
+                                """.formatted(p256dh, auth)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+        assertEquals(1, pushSubscriptionRepository.count());
+
+        mvc.perform(post("/notifications/push-subscriptions").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"endpoint":"http://push.example/insecure","p256dh":"%s","auth":"%s"}
+                                """.formatted(p256dh, auth)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
     }
 
     @Test

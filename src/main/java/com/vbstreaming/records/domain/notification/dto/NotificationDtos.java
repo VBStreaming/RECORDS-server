@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -24,7 +25,10 @@ public final class NotificationDtos {
 
     public record UnreadCount(long count) { }
 
-    public record RegisterPushTokenRequest(@NotBlank String token) { }
+    public record RegisterPushSubscriptionRequest(
+            @NotBlank @Size(max = 2048) String endpoint,
+            @NotBlank @Size(max = 256) String p256dh,
+            @NotBlank @Size(max = 256) String auth) { }
 
     public record PreferencesResponse(int beforeDeadlineMinutes) {
         public static PreferencesResponse from(NotificationPreference preference) {
