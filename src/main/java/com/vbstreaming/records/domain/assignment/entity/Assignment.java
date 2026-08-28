@@ -23,12 +23,14 @@ public class Assignment {
     @Setter @Column(nullable = false, length = 100) private String title;
     @Setter @Column(nullable = false, length = 20) private String subject;
     @Setter @Column(name = "due_at", nullable = false) private Instant dueAt;
+    @Setter @Column(name = "notifications_enabled", nullable = false) private boolean notificationsEnabled = true;
     @Setter @Column(name = "completed_at") private Instant completedAt;
     @Column(name = "created_at", nullable = false) private Instant createdAt;
     @Setter @Column(name = "updated_at", nullable = false) private Instant updatedAt;
 
-    public Assignment(UUID userId, String title, String subject, Instant dueAt, Instant now) {
+    public Assignment(UUID userId, String title, String subject, Instant dueAt, boolean notificationsEnabled, Instant now) {
         this.userId = userId; this.title = title; this.subject = subject; this.dueAt = dueAt;
+        this.notificationsEnabled = notificationsEnabled;
         this.createdAt = now; this.updatedAt = now;
     }
 

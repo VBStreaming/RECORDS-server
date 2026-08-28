@@ -31,7 +31,8 @@ public class AssignmentService {
     public AssignmentDtos.Response create(UUID userId, AssignmentDtos.CreateRequest request) {
         String title = validTitle(request.title());
         Instant now = Instant.now(clock);
-        Assignment assignment = new Assignment(userId, title, request.subject(), request.dueAt().toInstant(), now);
+        Assignment assignment = new Assignment(userId, title, request.subject(), request.dueAt().toInstant(),
+                request.notificationsEnabled(), now);
         Assignment saved = assignments.save(assignment);
         notifications.rebuildForAssignment(saved);
         return response(saved, now);
@@ -65,6 +66,10 @@ public class AssignmentService {
         }
         if (request.subject() != null && !request.subject().equals(assignment.getSubject())) { assignment.setSubject(request.subject()); changed = true; }
         if (request.dueAt() != null && !assignment.getDueAt().equals(request.dueAt().toInstant())) { assignment.setDueAt(request.dueAt().toInstant()); changed = true; }
+        if (request.notificationsEnabled() != null && assignment.isNotificationsEnabled() != request.notificationsEnabled()) {
+            assignment.setNotificationsEnabled(request.notificationsEnabled());
+            changed = true;
+        }
         Instant now = Instant.now(clock);
         if (changed) assignment.setUpdatedAt(now);
         if (changed) notifications.rebuildForAssignment(assignment);
@@ -116,7 +121,7 @@ public class AssignmentService {
     static AssignmentDtos.Response response(Assignment a, Instant now) {
         int offset = dayOffset(a.getDueAt(), now);
         String label = offset > 0 ? "D-" + offset : offset == 0 ? "D-Day" : Math.abs(offset) + "일 지남";
-        return new AssignmentDtos.Response(a.getId(), a.getTitle(), a.getSubject(), a.getDueAt().atOffset(ZoneOffset.UTC).toInstant(),
+        return new AssignmentDtos.Response(a.getId(), a.getTitle(), a.getSubject(), a.getDueAt().atOffset(ZoneOffset.UTC).toInstant(), a.isNotificationsEnabled(),
                 a.getCompletedAt() != null, a.getCompletedAt(), offset, label, a.getCreatedAt(), a.getUpdatedAt());
     }
 }

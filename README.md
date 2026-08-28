@@ -12,7 +12,7 @@ SPRING_DATASOURCE_USERNAME=records SPRING_DATASOURCE_PASSWORD=records \
 ./gradlew bootRun
 ```
 
-`records_spring`은 기존 FastAPI `records` 데이터베이스와 분리한 Spring 전용 DB다. 서버는 `http://localhost:8001`에서 실행되고, Flyway가 빈 DB에 `users`와 `assignments`를 적용한다. AI 추출은 `AI_EXTRACTION_ENABLED=false`가 기본이며, 활성화할 때만 `OPENAI_API_KEY`를 주입한다.
+`records_spring`은 기존 FastAPI `records` 데이터베이스와 분리한 Spring 전용 DB다. 서버는 `http://localhost:8001`에서 실행되고, Flyway가 사용자·과제·refresh token·알림·Web Push schema를 적용한다. AI 추출은 `AI_EXTRACTION_ENABLED=false`가 기본이며, 활성화할 때만 `OPENAI_API_KEY`를 주입한다.
 
 ## Architecture
 

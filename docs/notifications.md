@@ -6,7 +6,7 @@
 
 ```text
 과제 생성·수정
-  -> NotificationService가 미전달 예약을 다시 생성
+  -> notificationsEnabled=true이면 NotificationService가 미래의 미전달 예약을 다시 생성
   -> NotificationScheduler가 30초마다 만료 예약을 조회
   -> WebPushService가 사용자 subscription endpoint에 전송
   -> 성공한 알림만 delivered_at 기록
@@ -16,15 +16,27 @@
 
 | 종류 | 기준 시각 | 현재 상태 |
 |---|---|---|
-| `D_MINUS_7` | 마감 7일 전 오전 7시 | 항상 생성 |
-| `D_MINUS_4` | 마감 4일 전 오전 7시 | 항상 생성 |
-| `D_MINUS_1` | 마감 1일 전 오전 7시 | 항상 생성 |
-| `D_DAY` | 마감 당일 오전 7시 30분 | 항상 생성 |
-| `BEFORE_DEADLINE` | 마감 전 사용자 설정 분 | 10·30·60분 중 하나 |
+| `D_MINUS_7` | 마감 7일 전 오전 7시 | 활성 과제이고 예약 시각이 미래일 때 생성 |
+| `D_MINUS_4` | 마감 4일 전 오전 7시 | 활성 과제이고 예약 시각이 미래일 때 생성 |
+| `D_MINUS_1` | 마감 1일 전 오전 7시 | 활성 과제이고 예약 시각이 미래일 때 생성 |
+| `D_DAY` | 마감 당일 오전 7시 30분 | 활성 과제이고 예약 시각이 미래일 때 생성 |
+| `BEFORE_DEADLINE` | 마감 전 사용자 설정 분 | 활성 과제에서 10·30·60분 중 하나 |
 
-과제의 마감일·시간이 바뀌거나 완료 상태가 바뀌면 미전달 예약을 취소하고 다시 계산한다. 현재 알람 설정은 사용자 전역 설정이며, 과제별 켜기·끄기 UI와 데이터 필드는 아직 없다.
+과제의 마감일·시간, 완료 상태, `notificationsEnabled`가 바뀌면 기존 미전달 예약을 취소한다. 다시 활성화하거나 마감 시각을 바꿀 때는 현재보다 미래인 예약만 다시 계산하며, 이미 전달된 알림은 보존한다. `beforeDeadlineMinutes`는 사용자 전역 설정이다.
 
 ## API Reference
+
+### 과제별 알림 필드
+
+`POST /assignments` 요청은 `notificationsEnabled`를 선택적으로 받으며 생략 시 `true`다. `PATCH /assignments/{id}`에서 `true` 또는 `false`로 변경할 수 있고, 모든 과제 응답에 현재 값이 포함된다.
+
+```json
+{"title":"수학 과제","subject":"수학","dueAt":"2030-08-08T23:00:00+09:00","notificationsEnabled":false}
+```
+
+```json
+{"notificationsEnabled":true}
+```
 
 ### `POST /notifications/push-subscriptions`
 
@@ -42,7 +54,7 @@ Content-Type: application/json
 {"endpoint":"https://<push-service>/<subscription>","p256dh":"<base64url>","auth":"<base64url>"}
 ```
 
-성공 응답은 기존 `ApiResponse.success()` envelope를 사용한다. 같은 endpoint가 다시 등록되면 사용자·key·`updated_at`을 갱신한다. subscription은 `notification_push_subscriptions`에 endpoint unique로 저장한다. 기존 FCM token table은 V8에서 `notification_fcm_tokens`로 보존되며 새 전송 경로에서는 읽지 않는다.
+성공 응답은 기존 `ApiResponse.success()` envelope를 사용한다. 같은 endpoint가 다시 등록되면 사용자·key·`updated_at`을 갱신한다. subscription은 `notification_push_subscriptions`에 endpoint unique로 저장한다. 기존 FCM token table인 `notification_push_tokens`는 롤백 호환을 위해 그대로 보존하며 새 전송 경로에서는 읽지 않는다.
 
 ### 알림 조회 API
 

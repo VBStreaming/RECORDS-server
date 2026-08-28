@@ -23,11 +23,19 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import java.util.Base64;
+import java.security.KeyPairGenerator;
+import java.security.Security;
+import java.security.spec.ECGenParameterSpec;
+import org.bouncycastle.jce.interfaces.ECPublicKey;
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import com.vbstreaming.records.domain.assignment.entity.Assignment;
+import com.vbstreaming.records.domain.assignment.repository.AssignmentRepository;
 import com.vbstreaming.records.domain.notification.entity.Notification;
+import com.vbstreaming.records.domain.notification.entity.NotificationType;
 import com.vbstreaming.records.domain.notification.repository.NotificationRepository;
 import com.vbstreaming.records.domain.notification.repository.NotificationPushSubscriptionRepository;
 import com.vbstreaming.records.domain.notification.service.NotificationService;
@@ -46,6 +54,7 @@ class RecordsApplicationTest {
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
 
     @Autowired MockMvc mvc;
+    @Autowired AssignmentRepository assignmentRepository;
     @Autowired NotificationRepository notificationRepository;
     @Autowired NotificationPushSubscriptionRepository pushSubscriptionRepository;
     @Autowired NotificationService notificationService;
@@ -155,10 +164,14 @@ class RecordsApplicationTest {
         String token = tokenFor("mutation@example.com", "10317");
         String assignment = mvc.perform(post("/assignments").header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content("""
-                                {"title":"삭제할 과제","subject":"ETC","dueAt":"2030-08-08T23:00:00+09:00"}
+                                {"title":"삭제할 과제","subject":"ETC","dueAt":"2030-08-08T23:00:00+09:00","notificationsEnabled":false}
                                 """))
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.notificationsEnabled").value(false))
+                .andReturn().getResponse().getContentAsString();
         String assignmentId = assignment.replaceFirst(".*\\\"id\\\":\\\"([^\\\"]+).*", "$1");
+        assertTrue(notificationRepository.findAll().stream()
+                .noneMatch(notification -> notification.getAssignmentId().toString().equals(assignmentId)));
         mvc.perform(patch("/assignments/" + assignmentId).header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"title\":null}"))
                 .andExpect(status().isUnprocessableEntity())
@@ -177,6 +190,7 @@ class RecordsApplicationTest {
                                 {"title":"알림 테스트","subject":"수학","dueAt":"%sT23:00:00+09:00"}
                                 """.formatted(dueDate)))
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.notificationsEnabled").value(true))
                 .andReturn().getResponse().getContentAsString();
         String assignmentId = assignment.replaceFirst(".*\\\"id\\\":\\\"([^\\\"]+).*", "$1");
 
@@ -187,6 +201,37 @@ class RecordsApplicationTest {
         assertTrue(initial.stream().anyMatch(notification -> notification.getOffsetMinutes() == -1));
         assertTrue(initial.stream().anyMatch(notification -> notification.getOffsetMinutes() == 0));
         assertTrue(initial.stream().anyMatch(notification -> notification.getOffsetMinutes() == 60));
+
+        mvc.perform(patch("/assignments/" + assignmentId).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"notificationsEnabled\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.notificationsEnabled").value(false));
+        assertTrue(notificationRepository.findAll().stream()
+                .noneMatch(notification -> notification.getAssignmentId().toString().equals(assignmentId)
+                        && notification.getDeliveredAt() == null));
+
+        Instant enabledAt = Instant.now();
+        mvc.perform(patch("/assignments/" + assignmentId).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"notificationsEnabled\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.notificationsEnabled").value(true));
+        List<Notification> enabled = notificationRepository.findAll().stream()
+                .filter(notification -> notification.getAssignmentId().toString().equals(assignmentId)).toList();
+        assertEquals(5, enabled.size());
+        assertTrue(enabled.stream().allMatch(notification -> notification.getScheduledAt().isAfter(enabledAt)));
+
+        mvc.perform(patch("/assignments/" + assignmentId).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"알림 테스트 수정\"}"))
+                .andExpect(status().isOk());
+        List<Notification> rebuilt = notificationRepository.findAll().stream()
+                .filter(notification -> notification.getAssignmentId().toString().equals(assignmentId)).toList();
+        assertEquals(5, rebuilt.size());
+        assertEquals(rebuilt.size(), rebuilt.stream()
+                .map(notification -> notification.getType() + ":" + notification.getOffsetMinutes() + ":" + notification.getDueAt())
+                .distinct().count());
 
         mvc.perform(get("/notifications/preferences").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
@@ -205,19 +250,22 @@ class RecordsApplicationTest {
         assertTrue(changedPreference.stream().noneMatch(notification -> notification.getOffsetMinutes() == 60));
 
         LocalDate changedDate = dueDate.plusDays(1);
+        Instant dueAtChangedAt = Instant.now();
         mvc.perform(patch("/assignments/" + assignmentId).header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"dueAt\":\"%sT22:00:00+09:00\"}".formatted(changedDate)))
                 .andExpect(status().isOk());
-        assertTrue(notificationRepository.findAll().stream()
-                .filter(notification -> notification.getAssignmentId().toString().equals(assignmentId))
-                .allMatch(notification -> notification.getDueAt().toString().startsWith(changedDate.toString())));
+        List<Notification> changedDeadline = notificationRepository.findAll().stream()
+                .filter(notification -> notification.getAssignmentId().toString().equals(assignmentId)).toList();
+        assertEquals(5, changedDeadline.size());
+        assertTrue(changedDeadline.stream().allMatch(notification -> notification.getDueAt().toString().startsWith(changedDate.toString())));
+        assertTrue(changedDeadline.stream().allMatch(notification -> notification.getScheduledAt().isAfter(dueAtChangedAt)));
     }
 
     @Test
     void dueNotificationsAreDeliveredByTheSchedulerService() throws Exception {
         String token = tokenFor("notification-delivery@example.com", "10319");
-        Instant dueAt = Instant.now().plusSeconds(300);
+        Instant dueAt = Instant.now().plusSeconds(864000);
         String assignment = mvc.perform(post("/assignments").header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"title":"곧 마감되는 과제","subject":"수학","dueAt":"%s"}
@@ -225,6 +273,10 @@ class RecordsApplicationTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         String assignmentId = assignment.replaceFirst(".*\\\"id\\\":\\\"([^\\\"]+).*", "$1");
+        Assignment saved = assignmentRepository.findById(java.util.UUID.fromString(assignmentId)).orElseThrow();
+        Instant now = Instant.now();
+        notificationRepository.save(new Notification(saved.getUserId(), saved.getId(), NotificationType.BEFORE_DEADLINE, 30,
+                "마감 임박 알림", "곧 마감됩니다.", dueAt, now.minusSeconds(1), now.minusSeconds(1)));
 
         notificationService.deliverDue();
 
@@ -236,7 +288,11 @@ class RecordsApplicationTest {
     @Test
     void webPushSubscriptionUsesAuthenticatedOwnerAndValidatesEndpoint() throws Exception {
         String token = tokenFor("web-push@example.com", "10320");
-        String p256dh = Base64.getUrlEncoder().withoutPadding().encodeToString(new byte[65]);
+        Security.addProvider(new BouncyCastleProvider());
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("ECDH", "BC");
+        generator.initialize(new ECGenParameterSpec("secp256r1"));
+        String p256dh = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(nl.martijndwars.webpush.Utils.encode((ECPublicKey) generator.generateKeyPair().getPublic()));
         String auth = Base64.getUrlEncoder().withoutPadding().encodeToString(new byte[16]);
         mvc.perform(post("/notifications/push-subscriptions").header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content("""
@@ -250,6 +306,14 @@ class RecordsApplicationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"endpoint":"http://push.example/insecure","p256dh":"%s","auth":"%s"}
                                 """.formatted(p256dh, auth)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        String invalidPublicKey = Base64.getUrlEncoder().withoutPadding().encodeToString(new byte[65]);
+        mvc.perform(post("/notifications/push-subscriptions").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"endpoint":"https://push.example/invalid-key","p256dh":"%s","auth":"%s"}
+                                """.formatted(invalidPublicKey, auth)))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
     }

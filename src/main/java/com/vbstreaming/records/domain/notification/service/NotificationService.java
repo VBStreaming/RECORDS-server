@@ -119,18 +119,18 @@ public class NotificationService {
     private void addSchedules(Assignment assignment, NotificationPreference preference, Instant now) {
         Instant dueAt = assignment.getDueAt();
         LocalDate dueDate = dueAt.atZone(KOREA_ZONE).toLocalDate();
-        LocalDate today = now.atZone(KOREA_ZONE).toLocalDate();
+        if (!assignment.isNotificationsEnabled()) return;
         List<Notification> schedules = new ArrayList<>();
         addIfRelevant(schedules, assignment, NotificationType.D_MINUS_7, -7,
-                at(dueDate.minusDays(7), D_MINUS_7_TIME), dueDate.minusDays(7), today, now);
+                at(dueDate.minusDays(7), D_MINUS_7_TIME), now);
         addIfRelevant(schedules, assignment, NotificationType.D_MINUS_4, -4,
-                at(dueDate.minusDays(4), D_MINUS_4_TIME), dueDate.minusDays(4), today, now);
+                at(dueDate.minusDays(4), D_MINUS_4_TIME), now);
         addIfRelevant(schedules, assignment, NotificationType.D_MINUS_1, -1,
-                at(dueDate.minusDays(1), D_MINUS_1_TIME), dueDate.minusDays(1), today, now);
+                at(dueDate.minusDays(1), D_MINUS_1_TIME), now);
 
         Instant dDayAt = at(dueDate, D_DAY_TIME);
         if (!dDayAt.isBefore(dueAt)) dDayAt = dueAt.minusSeconds(600);
-        addIfRelevant(schedules, assignment, NotificationType.D_DAY, 0, dDayAt, dueDate, today, now);
+        addIfRelevant(schedules, assignment, NotificationType.D_DAY, 0, dDayAt, now);
 
         int beforeMinutes = preference.getBeforeDeadlineMinutes();
         Instant beforeAt = dueAt.minusSeconds(beforeMinutes * 60L);
@@ -143,11 +143,10 @@ public class NotificationService {
     }
 
     private void addIfRelevant(List<Notification> schedules, Assignment assignment, NotificationType type, int offsetMinutes,
-                               Instant triggerAt, LocalDate triggerDate, LocalDate today, Instant now) {
-        if (triggerDate.isBefore(today) || !triggerAt.isBefore(assignment.getDueAt())) return;
-        Instant scheduledAt = triggerAt.isAfter(now) ? triggerAt : now;
+                               Instant triggerAt, Instant now) {
+        if (!triggerAt.isAfter(now) || !triggerAt.isBefore(assignment.getDueAt())) return;
         schedules.add(new Notification(assignment.getUserId(), assignment.getId(), type, offsetMinutes,
-                "마감 알림", assignment.getTitle() + " " + label(type) + "입니다.", assignment.getDueAt(), scheduledAt, now));
+                "마감 알림", assignment.getTitle() + " " + label(type) + "입니다.", assignment.getDueAt(), triggerAt, now));
     }
 
     private static Instant at(LocalDate date, LocalTime time) {

@@ -1,6 +1,6 @@
 # RECORDS 개발 인수인계
 
-기준일: 2026-08-28
+기준일: 2026-08-29
 
 이 문서는 다음 개발자가 현재 동작과 남은 작업을 바로 재현할 수 있도록 작성했다. 백엔드는 `/Users/wars/Github/records-server`, 웹은 `/Users/wars/Github/project-calander`다.
 
@@ -9,7 +9,7 @@
 - 백엔드: Spring Boot 4.1, Java 21, PostgreSQL, Flyway, JWT access/refresh rotation
 - 웹: Vite, React, TypeScript, `localStorage` 기반 token 보관, 오프라인 과제 cache
 - 사진 분석: `POST /assignment-extractions`, OpenAI Responses API, 결과 확인 후 과제 저장
-- 캘린더 사진: 브라우저 canvas로 PNG를 생성해 기기 다운로드로 저장
+- 캘린더 사진: canvas PNG를 생성해 Web Share를 우선 사용하고 미지원 환경은 다운로드
 - 알림: 서버 예약 + 표준 Web Push/VAPID subscription 등록·전송까지 구현. 실제 기기별 전달 QA는 별도 필요
 
 ## 현재 문제 목록
@@ -48,9 +48,9 @@
 
 상세 계약은 [`notifications.md`](notifications.md)를 따른다.
 
-### AI-001 사진에서 과제 추출이 불안정함 — P1
+### AI-001 사진에서 과제 추출이 불안정함 — P1 (검토 UI 완료, 실호출 PoC 대기)
 
-서버 `domain/extraction/service/ExtractionService.java`는 이미지를 JPEG로 전처리한 뒤 OpenAI에 구조화 응답을 요청한다. 현재 웹 `src/Prototype.tsx`는 응답 후보 중 첫 번째 후보만 폼에 넣는다. 날짜가 불명확하거나 모델이 ISO offset timestamp를 반환하지 않으면 `dueAt`이 비어 사용자 확인이 필요하다. 실제 OpenAI 호출은 mock 테스트로 대체되며, 실기기 성공률은 별도 PoC가 필요하다.
+서버 `domain/extraction/service/ExtractionService.java`는 이미지를 JPEG로 전처리한 뒤 OpenAI에 구조화 응답을 요청한다. 웹은 사진 선택과 분석 실행을 분리하고, 여러 후보 선택·`needsReview` 강조·빈 날짜 저장 방지를 제공한다. 실제 OpenAI 호출은 mock 테스트로 대체되며, 실기기 성공률은 비식별 이미지 PoC가 필요하다.
 
 완료 조건:
 
@@ -62,20 +62,15 @@
 
 실제 API 계약과 비용 제한은 웹 레포의 [`docs/photo-extraction.md`](https://github.com/VBStreaming/RECORDS/blob/main/docs/photo-extraction.md)와 서버 `ExtractionService`를 기준으로 한다.
 
-### PHOTO-001 사진 저장의 의미가 두 가지로 섞여 있음 — P1
+### PHOTO-001 캘린더 이미지 저장 — 완료
 
-- 구현됨: 캘린더를 canvas로 그려 PNG로 다운로드한다. `src/Prototype.tsx`의 `downloadCalendarImage()`가 phone/tablet portrait/tablet landscape 비율을 제공한다.
-- 미구현: 과제에 첨부한 원본 사진을 서버나 과제 데이터와 함께 저장하지 않는다. AI 분석도 요청 처리 중 메모리에서만 사용한다.
-- 미확정: iOS에서 다운로드한 PNG를 사진 앱에 바로 저장할지, 공유 시트를 열지 결정되지 않았다.
+- 캘린더를 canvas로 그려 phone/tablet portrait/tablet landscape PNG를 만든다.
+- Web Share 파일 공유를 지원하면 공유 시트를 열고, 미지원 브라우저는 다운로드한다.
+- 요구사항은 캘린더 이미지 저장으로 확정되어 과제 원본 사진 서버 보관은 범위에 포함하지 않는다.
 
-완료 조건은 요구사항을 먼저 선택한 뒤 정한다.
+### NOTIFY-002 과제별 알람 토글 — 완료
 
-- 캘린더 배경화면만 필요하면 iOS `Web Share` 파일 공유와 다운로드 fallback을 QA한다.
-- 과제 원본 보관이 필요하면 private object storage, MIME·용량 검증, EXIF 제거, 삭제 정책, 과제-사진 권한 조건을 먼저 계약한다.
-
-### NOTIFY-002 생성·수정 화면에 과제별 알람 토글이 없음 — P1
-
-현재 생성·수정 폼에는 제목·과목·마감일·마감 시간만 있고 알람 활성화 field가 없다. 서버도 사용자 전역 `beforeDeadlineMinutes`만 저장하며 D-7·D-4·D-1·D-Day 예약은 항상 생성한다.
+생성·수정 폼과 API가 `notificationsEnabled`를 사용한다. 기본값과 V9 migration은 `true`이며, 끄면 미전달 예약을 제거하고 다시 켜면 현재 이후 예약만 만든다.
 
 권장 최소 계약:
 
@@ -96,12 +91,11 @@
 - 마감일·시간과 토글 변경 시 중복 예약이 생기지 않는다.
 - 완료·삭제된 과제의 미전달 예약은 취소된다.
 
-## 권장 개발 순서
+## 남은 개발 순서
 
-1. NOTIFY-001 Android·iOS 표준 Web Push 실기기 전달 검증
-2. NOTIFY-002 과제별 알람 field와 생성·수정 API 계약 확정
-3. AI-001 후보 선택·검토 UI와 비식별 이미지 PoC
-4. PHOTO-001 캘린더 공유 또는 원본 사진 저장 중 요구사항 확정분 구현
+1. NOTIFY-001 Android·iOS 표준 Web Push 실기기 예약 전달 검증
+2. AI-001 비식별 이미지로 실제 OpenAI 추출 성공률 PoC
+3. 임시 Quick Tunnel 대신 고정 HTTPS API 배포와 Vercel CORS 확정
 
 ## 검증 명령
 
