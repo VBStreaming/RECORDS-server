@@ -138,6 +138,13 @@ public class NotificationService {
             schedules.add(new Notification(assignment.getUserId(), assignment.getId(), NotificationType.BEFORE_DEADLINE,
                     beforeMinutes, "마감 임박 알림", assignment.getTitle() + " 마감까지 " + beforeLabel(beforeMinutes) + " 남았습니다.",
                     dueAt, beforeAt, now));
+        } else {
+            Instant lateFallbackAt = dueAt.minusSeconds(600);
+            if (lateFallbackAt.isAfter(now) && lateFallbackAt.isBefore(dueAt)) {
+                schedules.add(new Notification(assignment.getUserId(), assignment.getId(), NotificationType.BEFORE_DEADLINE,
+                        10, "마감 임박 알림", assignment.getTitle() + " 마감까지 10분 남았습니다.",
+                        dueAt, lateFallbackAt, now));
+            }
         }
         notifications.saveAll(schedules);
     }
