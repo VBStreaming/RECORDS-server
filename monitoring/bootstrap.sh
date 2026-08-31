@@ -17,6 +17,7 @@ if [ -z "$metrics_token" ]; then
   printf '\nMETRICS_TOKEN=%s\n' "$metrics_token" >> "$root_env"
 fi
 printf '%s\n' "$metrics_token" > "$token_file"
+chmod 0444 "$token_file"
 
 if [ ! -s "$monitoring_env" ]; then
   grafana_password="$(openssl rand -base64 24 | tr -d '\n')"
