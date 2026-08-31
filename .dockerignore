@@ -7,3 +7,5 @@ README.md
 .env
 .env.*
 service-accounts*.json
+monitoring/.env
+monitoring/secrets
