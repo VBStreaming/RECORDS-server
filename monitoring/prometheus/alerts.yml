@@ -1,0 +1,62 @@
+groups:
+  - name: records-service
+    rules:
+      - alert: RecordsBackendDown
+        expr: up{job="records-server"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: RECORDS backend metrics target is down
+
+      - alert: RecordsHighServerErrorRate
+        expr: |
+          sum(rate(http_server_requests_seconds_count{job="records-server",status=~"5..",uri!="/internal/metrics"}[5m]))
+          /
+          clamp_min(sum(rate(http_server_requests_seconds_count{job="records-server",uri!="/internal/metrics"}[5m])), 0.001) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: RECORDS HTTP 5xx ratio is above 5 percent
+
+      - alert: RecordsSlowApiP95
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_server_requests_seconds_bucket{job="records-server",uri!="/internal/metrics"}[5m]))
+          ) > 2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: RECORDS API p95 latency is above 2 seconds
+
+      - alert: RecordsDatabasePoolSaturated
+        expr: hikaricp_connections_active{job="records-server"} / clamp_min(hikaricp_connections_max{job="records-server"}, 1) > 0.9
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: RECORDS database connection pool is above 90 percent
+
+      - alert: RecordsOpenAiFailure
+        expr: increase(records_openai_failures_total{job="records-server"}[15m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: OpenAI assignment extraction failed
+
+      - alert: RecordsWebPushFailure
+        expr: increase(records_notifications_web_push_total{job="records-server",outcome=~"failed|exception"}[15m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: Web Push delivery failed
+
+      - alert: RecordsNotificationBacklog
+        expr: records_notifications_pending{job="records-server"} > 100
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 100 notifications are pending
