@@ -27,7 +27,12 @@ if [ ! -s "$monitoring_env" ]; then
   } > "$monitoring_env"
 fi
 
-docker compose --env-file "$monitoring_env" -f "$repo_dir/compose.observability.yaml" up -d
+if docker compose version >/dev/null 2>&1; then
+  compose=(docker compose)
+else
+  compose=(docker-compose)
+fi
+"${compose[@]}" --env-file "$monitoring_env" -p records-observability -f "$repo_dir/compose.observability.yaml" up -d
 printf 'Grafana: http://localhost:3000 (credentials: monitoring/.env)\n'
 printf 'Prometheus: http://localhost:9090\n'
 printf 'Restart the backend once after the first bootstrap so it loads METRICS_TOKEN.\n'
