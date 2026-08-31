@@ -7,6 +7,8 @@ import com.openai.client.OpenAIClient;
 import com.openai.client.okhttp.OpenAIOkHttpClient;
 import com.openai.core.JsonSchemaLocalValidation;
 import com.openai.errors.RateLimitException;
+import com.openai.models.Reasoning;
+import com.openai.models.ReasoningEffort;
 import com.openai.models.responses.EasyInputMessage;
 import com.openai.models.responses.ResponseInputContent;
 import com.openai.models.responses.ResponseInputImage;
@@ -23,29 +25,38 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
-import lombok.RequiredArgsConstructor;
+import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
 
 @Service
-@RequiredArgsConstructor
 public class ExtractionService {
     private final ImagePreprocessor preprocessor;
     private final RecordsProperties properties;
+    private final OpenAIClient client;
     private final AtomicInteger requestCount = new AtomicInteger();
+
+    public ExtractionService(ImagePreprocessor preprocessor, RecordsProperties properties) {
+        this.preprocessor = preprocessor;
+        this.properties = properties;
+        this.client = properties.aiExtractionEnabled()
+                && properties.openaiApiKey() != null
+                && !properties.openaiApiKey().isBlank()
+                ? OpenAIOkHttpClient.builder()
+                        .apiKey(properties.openaiApiKey())
+                        .maxRetries(0)
+                        .timeout(java.time.Duration.ofSeconds(20))
+                        .build()
+                : null;
+    }
 
     public ExtractionDtos.Response extract(byte[] bytes, String contentType) {
         byte[] sanitized = preprocessor.prepare(bytes, contentType);
-        if (!properties.aiExtractionEnabled() || properties.openaiApiKey() == null || properties.openaiApiKey().isBlank()) {
+        if (client == null) {
             throw Errors.extractionDisabled();
         }
         if (requestCount.incrementAndGet() > properties.openaiMaxRequests()) {
             throw Errors.rateLimited();
         }
-        OpenAIClient client = OpenAIOkHttpClient.builder()
-                .apiKey(properties.openaiApiKey())
-                .maxRetries(0)
-                .timeout(java.time.Duration.ofSeconds(20))
-                .build();
         try {
             String image = "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(sanitized);
             EasyInputMessage input = EasyInputMessage.builder()
@@ -65,6 +76,7 @@ public class ExtractionService {
                             + " subject는 과목명 문자열로 반환하세요.")
                     .inputOfResponse(List.of(ResponseInputItem.ofEasyInputMessage(input)))
                     .text(AiPayload.class, JsonSchemaLocalValidation.YES)
+                    .reasoning(Reasoning.builder().effort(ReasoningEffort.MINIMAL).build())
                     .maxOutputTokens(properties.openaiMaxOutputTokens())
                     .store(false)
                     .build();
@@ -83,9 +95,12 @@ public class ExtractionService {
         } catch (RuntimeException ex) {
             if (ex instanceof com.vbstreaming.records.global.exception.ApplicationException app) throw app;
             throw Errors.extractionFailed();
-        } finally {
-            client.close();
         }
+    }
+
+    @PreDestroy
+    void closeClient() {
+        if (client != null) client.close();
     }
 
     private ExtractionDtos.Response toResponse(AiPayload payload) {

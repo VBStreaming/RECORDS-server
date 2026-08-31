@@ -25,21 +25,25 @@ public class ImagePreprocessor {
     static final int MAX_PIXELS = 20_000_000;
     static final int MAX_EDGE = 2048;
 
+    static {
+        ImageIO.scanForPlugins();
+    }
+
     public byte[] prepare(byte[] bytes, String contentType) {
         if (bytes.length == 0 || bytes.length > MAX_BYTES || !java.util.Set.of("image/jpeg", "image/png", "image/webp").contains(contentType)) {
             throw Errors.invalidImage();
         }
-        ImageIO.scanForPlugins();
         try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
             if (input == null) throw Errors.invalidImage();
-            ImageReader reader = ImageIO.getImageReaders(input).hasNext() ? ImageIO.getImageReaders(input).next() : null;
+            var readers = ImageIO.getImageReaders(input);
+            ImageReader reader = readers.hasNext() ? readers.next() : null;
             if (reader == null) throw Errors.invalidImage();
             try {
                 reader.setInput(input, true, true);
                 String format = reader.getFormatName().toUpperCase(java.util.Locale.ROOT);
                 if (!java.util.Set.of("JPEG", "PNG", "WEBP").contains(format)) throw Errors.invalidImage();
                 if ((long) reader.getWidth(0) * reader.getHeight(0) > MAX_PIXELS) throw Errors.invalidImage();
-                BufferedImage source = orient(reader.read(0), orientation(bytes));
+                BufferedImage source = orient(reader.read(0), "JPEG".equals(format) ? orientation(bytes) : 1);
                 if (source == null) throw Errors.invalidImage();
                 int width = source.getWidth();
                 int height = source.getHeight();
