@@ -34,12 +34,19 @@ management:
     web:
       base-path: /
       exposure:
-        include: health
+        include: health,prometheus
       path-mapping:
         health: health
+        prometheus: internal/metrics
   endpoint:
     health:
       show-details: never
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
 records:
   cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   ai-extraction-enabled: ${AI_EXTRACTION_ENABLED:false}
@@ -48,6 +55,11 @@ records:
   openai-image-detail: ${OPENAI_IMAGE_DETAIL:low}
   openai-max-output-tokens: ${OPENAI_MAX_OUTPUT_TOKENS:2000}
   openai-max-requests: ${OPENAI_MAX_REQUESTS:14}
+  openai-input-usd-per-million: ${OPENAI_INPUT_USD_PER_MILLION:0.05}
+  openai-cached-input-usd-per-million: ${OPENAI_CACHED_INPUT_USD_PER_MILLION:0.005}
+  openai-output-usd-per-million: ${OPENAI_OUTPUT_USD_PER_MILLION:0.40}
+  usd-krw-rate: ${USD_KRW_RATE:1400}
+  monitoring-token: ${METRICS_TOKEN:}
   notifications:
     enabled: ${NOTIFICATIONS_ENABLED:true}
     poll-interval-ms: ${NOTIFICATIONS_POLL_INTERVAL_MS:30000}

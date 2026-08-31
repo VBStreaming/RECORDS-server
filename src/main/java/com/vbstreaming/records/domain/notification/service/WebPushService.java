@@ -18,13 +18,16 @@ public class WebPushService {
     private final nl.martijndwars.webpush.PushService pushService;
     private final NotificationPushSubscriptionRepository subscriptions;
     private final ObjectMapper objectMapper;
+    private final NotificationMetrics metrics;
 
     public WebPushService(nl.martijndwars.webpush.PushService pushService,
                           NotificationPushSubscriptionRepository subscriptions,
-                          ObjectMapper objectMapper) {
+                          ObjectMapper objectMapper,
+                          NotificationMetrics metrics) {
         this.pushService = pushService;
         this.subscriptions = subscriptions;
         this.objectMapper = objectMapper;
+        this.metrics = metrics;
     }
 
     public boolean send(com.vbstreaming.records.domain.notification.entity.Notification notification) {
@@ -37,13 +40,20 @@ public class WebPushService {
                         recipient.getEndpoint(), recipient.getP256dh(), recipient.getAuth(), payload(notification), 3600),
                         nl.martijndwars.webpush.Encoding.AES128GCM);
                 int status = response.getStatusLine().getStatusCode();
-                if (status == 404 || status == 410) subscriptions.delete(recipient);
+                if (status == 404 || status == 410) {
+                    subscriptions.delete(recipient);
+                    metrics.recordPush("expired");
+                }
                 else if (status < 200 || status >= 300) {
                     delivered = false;
+                    metrics.recordPush("failed");
                     log.warn("Web Push delivery failed with status {} for user {}", status, notification.getUserId());
+                } else {
+                    metrics.recordPush("success");
                 }
             } catch (Exception exception) {
                 delivered = false;
+                metrics.recordPush("exception");
                 log.warn("Web Push delivery failed for user {}", notification.getUserId(), exception);
             }
         }

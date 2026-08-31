@@ -38,6 +38,7 @@ public class NotificationService {
     private final AssignmentRepository assignments;
     private final Clock clock;
     private final Optional<WebPushService> webPush;
+    private final NotificationMetrics metrics;
 
     @Transactional
     public void rebuildForAssignment(Assignment assignment) {
@@ -100,6 +101,7 @@ public class NotificationService {
 
     @Transactional
     public int deliverDue() {
+        long startedAtNanos = System.nanoTime();
         Instant now = Instant.now(clock);
         List<Notification> due = notifications.findTop100ByDeliveredAtIsNullAndScheduledAtLessThanEqualOrderByScheduledAtAsc(now);
         int delivered = 0;
@@ -109,6 +111,7 @@ public class NotificationService {
                 delivered++;
             }
         }
+        metrics.recordDeliveryCycle(due.size(), delivered, startedAtNanos);
         return delivered;
     }
 

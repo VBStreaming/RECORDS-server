@@ -32,12 +32,14 @@ import org.springframework.stereotype.Service;
 public class ExtractionService {
     private final ImagePreprocessor preprocessor;
     private final RecordsProperties properties;
+    private final OpenAiUsageMetrics usageMetrics;
     private final OpenAIClient client;
     private final AtomicInteger requestCount = new AtomicInteger();
 
-    public ExtractionService(ImagePreprocessor preprocessor, RecordsProperties properties) {
+    public ExtractionService(ImagePreprocessor preprocessor, RecordsProperties properties, OpenAiUsageMetrics usageMetrics) {
         this.preprocessor = preprocessor;
         this.properties = properties;
+        this.usageMetrics = usageMetrics;
         this.client = properties.aiExtractionEnabled()
                 && properties.openaiApiKey() != null
                 && !properties.openaiApiKey().isBlank()
@@ -55,8 +57,10 @@ public class ExtractionService {
             throw Errors.extractionDisabled();
         }
         if (requestCount.incrementAndGet() > properties.openaiMaxRequests()) {
+            usageMetrics.recordRejection("local_limit");
             throw Errors.rateLimited();
         }
+        long startedAtNanos = System.nanoTime();
         try {
             String image = "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(sanitized);
             EasyInputMessage input = EasyInputMessage.builder()
@@ -81,6 +85,7 @@ public class ExtractionService {
                     .store(false)
                     .build();
             StructuredResponse<AiPayload> response = client.responses().create(params);
+            response.usage().ifPresent(usageMetrics::recordUsage);
             AiPayload payload = response.output().stream()
                     .filter(item -> item.isMessage())
                     .findFirst()
@@ -89,10 +94,14 @@ public class ExtractionService {
                             .findFirst()
                             .map(content -> content.asOutputText()))
                     .orElseThrow(Errors::extractionFailed);
-            return toResponse(payload);
+            ExtractionDtos.Response result = toResponse(payload);
+            usageMetrics.recordSuccess(startedAtNanos, result.candidates().size());
+            return result;
         } catch (RateLimitException ex) {
+            usageMetrics.recordFailure(startedAtNanos, "rate_limit");
             throw Errors.rateLimited();
         } catch (RuntimeException ex) {
+            usageMetrics.recordFailure(startedAtNanos, "failed");
             if (ex instanceof com.vbstreaming.records.global.exception.ApplicationException app) throw app;
             throw Errors.extractionFailed();
         }

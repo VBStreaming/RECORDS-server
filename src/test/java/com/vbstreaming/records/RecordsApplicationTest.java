@@ -64,6 +64,7 @@ class RecordsApplicationTest {
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
+        registry.add("records.monitoring-token", () -> "test-monitoring-token");
     }
 
     @Test
@@ -118,6 +119,11 @@ class RecordsApplicationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.openapi").value("3.1.0"))
                 .andExpect(jsonPath("$.paths['/assignments']").exists());
+        mvc.perform(get("/internal/metrics"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/internal/metrics").header("X-Monitoring-Token", "test-monitoring-token"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("records_openai_calls_total")));
     }
 
     @Test

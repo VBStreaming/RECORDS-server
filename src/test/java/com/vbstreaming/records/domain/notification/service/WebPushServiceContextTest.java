@@ -14,6 +14,7 @@ class WebPushServiceContextTest {
     private final ApplicationContextRunner context = new ApplicationContextRunner()
             .withBean(PushService.class, PushService::new)
             .withBean(NotificationPushSubscriptionRepository.class, () -> mock(NotificationPushSubscriptionRepository.class))
+            .withBean(NotificationMetrics.class, () -> mock(NotificationMetrics.class))
             .withBean(ObjectMapper.class, ObjectMapper::new)
             .withUserConfiguration(WebPushService.class);
 

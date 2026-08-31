@@ -12,6 +12,11 @@ public record RecordsProperties(
         String openaiImageDetail,
         int openaiMaxOutputTokens,
         int openaiMaxRequests,
+        double openaiInputUsdPerMillion,
+        double openaiCachedInputUsdPerMillion,
+        double openaiOutputUsdPerMillion,
+        double usdKrwRate,
+        String monitoringToken,
         NotificationsProperties notifications) {
     public RecordsProperties {
         corsAllowedOrigins = corsAllowedOrigins == null ? List.of("http://localhost:5173") : List.copyOf(corsAllowedOrigins);
@@ -19,6 +24,11 @@ public record RecordsProperties(
         openaiImageDetail = openaiImageDetail == null ? "high" : openaiImageDetail;
         openaiMaxOutputTokens = openaiMaxOutputTokens == 0 ? 400 : openaiMaxOutputTokens;
         openaiMaxRequests = openaiMaxRequests == 0 ? 14 : openaiMaxRequests;
+        openaiInputUsdPerMillion = openaiInputUsdPerMillion <= 0 ? 0.05 : openaiInputUsdPerMillion;
+        openaiCachedInputUsdPerMillion = openaiCachedInputUsdPerMillion <= 0 ? 0.005 : openaiCachedInputUsdPerMillion;
+        openaiOutputUsdPerMillion = openaiOutputUsdPerMillion <= 0 ? 0.40 : openaiOutputUsdPerMillion;
+        usdKrwRate = usdKrwRate <= 0 ? 1400 : usdKrwRate;
+        monitoringToken = monitoringToken == null ? "" : monitoringToken;
         notifications = notifications == null ? new NotificationsProperties(null, null, false, "", "", "mailto:admin@example.com") : notifications;
     }
 

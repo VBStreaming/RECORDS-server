@@ -21,6 +21,7 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
     List<Notification> findByUserIdAndDeliveredAtIsNotNullAndReadAtIsNullOrderByCreatedAtDesc(UUID userId);
     Optional<Notification> findByIdAndUserIdAndDeliveredAtIsNotNull(UUID id, UUID userId);
     long countByUserIdAndDeliveredAtIsNotNullAndReadAtIsNull(UUID userId);
+    long countByDeliveredAtIsNull();
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from Notification n where n.assignmentId = :assignmentId and n.deliveredAt is null")
