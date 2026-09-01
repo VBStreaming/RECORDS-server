@@ -41,5 +41,6 @@ public class User {
 
     public boolean isEmailVerified() { return emailVerifiedAt != null; }
     public void verifyEmail(Instant now) { if (emailVerifiedAt == null) emailVerifiedAt = now; }
+    public void updateProfile(String name, String studentNumber) { this.name = name; this.studentNumber = studentNumber; }
     public void changePassword(String passwordHash) { this.passwordHash = passwordHash; }
 }

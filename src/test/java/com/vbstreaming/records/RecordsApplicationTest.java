@@ -429,6 +429,35 @@ class RecordsApplicationTest {
                 .andExpect(jsonPath("$.error.code").value("INVALID_TOKEN"));
     }
 
+    @Test
+    void profileAndPasswordCanBeUpdated() throws Exception {
+        String token = tokenFor("profile@example.com", "10323");
+
+        mvc.perform(patch("/users/me").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"수정학생\",\"studentNumber\":\"20323\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("수정학생"))
+                .andExpect(jsonPath("$.data.studentNumber").value("20323"));
+
+        mvc.perform(patch("/users/me/password").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"wrong-password\",\"newPassword\":\"new-example-password\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("INVALID_PASSWORD"));
+
+        mvc.perform(patch("/users/me/password").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"example-password\",\"newPassword\":\"new-example-password\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"profile@example.com\",\"password\":\"example-password\"}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"profile@example.com\",\"password\":\"new-example-password\"}"))
+                .andExpect(status().isOk());
+    }
+
     private String tokenFor(String email, String studentNumber) throws Exception {
         mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON).content("""
                 {"name":"테스트학생","email":"%s","studentNumber":"%s","password":"example-password"}
