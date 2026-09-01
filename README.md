@@ -60,7 +60,7 @@ OpenAI 토큰·예상 비용·조직 실제 사용액, HTTP 요청률·오류율
 
 `HERMES_WEBHOOK_URL`과 `HERMES_WEBHOOK_SECRET`을 설정하면 동일한 경고를 Hermes HMAC V2 Webhook으로 먼저 전송하고, 실패하면 Web Push로 대체한다. Hermes route에는 `deliver_only: true`를 사용해 LLM 호출 없이 전달한다.
 
-- `OPENAI_INPUT_USD_PER_MILLION` (기본 `0.05`)
-- `OPENAI_CACHED_INPUT_USD_PER_MILLION` (기본 `0.005`)
-- `OPENAI_OUTPUT_USD_PER_MILLION` (기본 `0.40`)
+- `OPENAI_INPUT_USD_PER_MILLION` (기본 `0.25`)
+- `OPENAI_CACHED_INPUT_USD_PER_MILLION` (기본 `0.025`)
+- `OPENAI_OUTPUT_USD_PER_MILLION` (기본 `2.00`)
 - `USD_KRW_RATE` (기본 `1400`)

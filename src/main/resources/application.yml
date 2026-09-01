@@ -72,13 +72,13 @@ records:
   ai-extraction-enabled: ${AI_EXTRACTION_ENABLED:false}
   openai-api-key: ${OPENAI_API_KEY:}
   openai-admin-api-key: ${OPENAI_ADMIN_API_KEY:}
-  openai-model: ${OPENAI_MODEL:gpt-5-nano}
-  openai-image-detail: ${OPENAI_IMAGE_DETAIL:low}
+  openai-model: ${OPENAI_MODEL:gpt-5-mini}
+  openai-image-detail: ${OPENAI_IMAGE_DETAIL:high}
   openai-max-output-tokens: ${OPENAI_MAX_OUTPUT_TOKENS:2000}
   openai-max-requests: ${OPENAI_MAX_REQUESTS:14}
-  openai-input-usd-per-million: ${OPENAI_INPUT_USD_PER_MILLION:0.05}
-  openai-cached-input-usd-per-million: ${OPENAI_CACHED_INPUT_USD_PER_MILLION:0.005}
-  openai-output-usd-per-million: ${OPENAI_OUTPUT_USD_PER_MILLION:0.40}
+  openai-input-usd-per-million: ${OPENAI_INPUT_USD_PER_MILLION:0.25}
+  openai-cached-input-usd-per-million: ${OPENAI_CACHED_INPUT_USD_PER_MILLION:0.025}
+  openai-output-usd-per-million: ${OPENAI_OUTPUT_USD_PER_MILLION:2.00}
   openai-credit-limit-usd: ${OPENAI_CREDIT_LIMIT_USD:0}
   openai-credit-start-date: ${OPENAI_CREDIT_START_DATE:}
   openai-credit-alert-email: ${OPENAI_CREDIT_ALERT_EMAIL:}

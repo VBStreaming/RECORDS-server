@@ -18,7 +18,9 @@ import com.openai.models.responses.StructuredResponse;
 import com.openai.models.responses.StructuredResponseCreateParams;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashSet;
@@ -30,6 +32,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class ExtractionService {
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private final ImagePreprocessor preprocessor;
     private final RecordsProperties properties;
     private final OpenAiUsageMetrics usageMetrics;
@@ -67,7 +70,11 @@ public class ExtractionService {
                     .role(EasyInputMessage.Role.USER)
                     .contentOfResponseInputMessageContentList(List.of(
                             ResponseInputContent.ofInputText(ResponseInputText.builder()
-                                    .text("사진에서 보이는 과제 정보를 최대 5개 추출하세요. 현재 날짜는 Asia/Seoul 기준입니다.")
+                                    .text("사진에서 보이는 과제 정보를 최대 5개 추출하세요. 오늘은 Asia/Seoul 기준 "
+                                            + LocalDate.now(SEOUL) + "입니다. 같은 화면의 과목명, 과제명, 날짜와 시간은 한 과제로 묶으세요."
+                                            + " subject는 과목명, title은 해야 할 일의 이름입니다. 날짜나 '까지' 문구를 title로 쓰지 마세요."
+                                            + " 날짜 범위는 마지막 날짜와 시간을 마감으로 사용하고, 생략된 연도는 오늘 날짜에서 추론하세요."
+                                            + " dueAt은 +09:00 오프셋을 포함한 ISO 8601로 반환하세요.")
                                     .build()),
                             ResponseInputContent.ofInputImage(ResponseInputImage.builder()
                                     .detail(ResponseInputImage.Detail.of(properties.openaiImageDetail()))
