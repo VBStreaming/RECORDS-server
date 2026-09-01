@@ -38,12 +38,12 @@
     },
     {
       "datasource": {"type": "prometheus", "uid": "records-prometheus"},
-      "fieldConfig": {"defaults": {"decimals": 2, "unit": "currencyKRW"}, "overrides": []},
+      "fieldConfig": {"defaults": {"color": {"fixedColor": "orange", "mode": "fixed"}, "decimals": 4, "unit": "currencyUSD"}, "overrides": []},
       "gridPos": {"h": 4, "w": 4, "x": 4, "y": 0},
       "id": 2,
       "options": {"colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "auto", "wideLayout": true},
-      "targets": [{"expr": "sum(increase(records_openai_estimated_cost_total{currency=\"krw\"}[$__range]))", "refId": "A"}],
-      "title": "선택 구간 AI 예상 비용",
+      "targets": [{"expr": "records_openai_actual_cost{currency=\"usd\",period=\"month_to_date\"}", "refId": "A"}],
+      "title": "OpenAI 이번 달 실제 사용액",
       "type": "stat"
     },
     {
@@ -112,13 +112,21 @@
     },
     {
       "datasource": {"type": "prometheus", "uid": "records-prometheus"},
-      "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "fillOpacity": 20, "lineInterpolation": "smooth", "lineWidth": 2, "showPoints": "never"}, "unit": "currencyKRW"}, "overrides": []},
+      "fieldConfig": {
+        "defaults": {"max": 100, "min": 0, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 50}, {"color": "orange", "value": 80}, {"color": "red", "value": 95}]}, "unit": "percent"},
+        "overrides": [
+          {"matcher": {"id": "byFrameRefID", "options": "B"}, "properties": [{"id": "color", "value": {"fixedColor": "green", "mode": "fixed"}}]}
+        ]
+      },
       "gridPos": {"h": 8, "w": 8, "x": 0, "y": 12},
       "id": 9,
-      "options": {"legend": {"calcs": ["lastNotNull"], "displayMode": "table", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "single", "sort": "none"}},
-      "targets": [{"expr": "sum(records_openai_estimated_cost_total{currency=\"krw\"})", "legendFormat": "누적 예상 비용", "refId": "A"}],
-      "title": "OpenAI 누적 예상 비용",
-      "type": "timeseries"
+      "options": {"displayMode": "gradient", "orientation": "horizontal", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "showUnfilled": true, "valueMode": "color"},
+      "targets": [
+        {"expr": "(100 * records_openai_credit_consumed{currency=\"usd\"} / on(application,instance,job,currency) records_openai_credit_limit{currency=\"usd\"}) and on(application,instance,job,currency) (records_openai_credit_limit{currency=\"usd\"} > 0)", "legendFormat": "사용한 크레딧", "refId": "A"},
+        {"expr": "100 - ((100 * records_openai_credit_consumed{currency=\"usd\"} / on(application,instance,job,currency) records_openai_credit_limit{currency=\"usd\"}) and on(application,instance,job,currency) (records_openai_credit_limit{currency=\"usd\"} > 0))", "legendFormat": "남은 크레딧", "refId": "B"}
+      ],
+      "title": "OpenAI 크레딧 사용 현황",
+      "type": "bargauge"
     },
     {
       "datasource": {"type": "prometheus", "uid": "records-prometheus"},
@@ -189,8 +197,33 @@
     },
     {
       "datasource": {"type": "prometheus", "uid": "records-prometheus"},
+      "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "fillOpacity": 12, "lineInterpolation": "smooth", "lineWidth": 2, "showPoints": "never"}, "unit": "ops"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 28},
+      "id": 16,
+      "options": {"legend": {"calcs": ["sum"], "displayMode": "table", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi", "sort": "desc"}},
+      "targets": [
+        {"expr": "sum by (type, outcome) (rate(records_email_delivery_total[5m]))", "legendFormat": "{{type}} {{outcome}}", "refId": "A"}
+      ],
+      "title": "인증 이메일 전송률",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "records-prometheus"},
+      "fieldConfig": {"defaults": {"min": 0, "unit": "short"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 28},
+      "id": 17,
+      "options": {"displayMode": "gradient", "orientation": "horizontal", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "showUnfilled": true, "valueMode": "color"},
+      "targets": [
+        {"expr": "sum by (type) (records_email_tokens_active)", "legendFormat": "활성 {{type}} 토큰", "refId": "A"},
+        {"expr": "records_email_users_unverified", "legendFormat": "미인증 사용자", "refId": "B"}
+      ],
+      "title": "이메일 인증 현황",
+      "type": "bargauge"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "records-prometheus"},
       "fieldConfig": {"defaults": {}, "overrides": []},
-      "gridPos": {"h": 6, "w": 24, "x": 0, "y": 28},
+      "gridPos": {"h": 6, "w": 24, "x": 0, "y": 36},
       "id": 15,
       "options": {"cellHeight": "sm", "footer": {"countRows": false, "fields": "", "reducer": ["sum"], "show": false}, "showHeader": true},
       "targets": [{"expr": "ALERTS{alertstate=\"firing\"}", "format": "table", "instant": true, "refId": "A"}],
@@ -200,7 +233,7 @@
   ],
   "refresh": "15s",
   "schemaVersion": 41,
-  "tags": ["records", "spring-boot", "openai"],
+  "tags": ["records", "spring-boot", "openai", "email"],
   "templating": {"list": []},
   "time": {"from": "now-6h", "to": "now"},
   "timepicker": {},

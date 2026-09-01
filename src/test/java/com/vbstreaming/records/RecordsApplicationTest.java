@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,7 +20,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -39,6 +44,8 @@ import com.vbstreaming.records.domain.notification.entity.NotificationType;
 import com.vbstreaming.records.domain.notification.repository.NotificationRepository;
 import com.vbstreaming.records.domain.notification.repository.NotificationPushSubscriptionRepository;
 import com.vbstreaming.records.domain.notification.service.NotificationService;
+import com.vbstreaming.records.domain.user.repository.UserRepository;
+import org.mockito.ArgumentCaptor;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -58,6 +65,8 @@ class RecordsApplicationTest {
     @Autowired NotificationRepository notificationRepository;
     @Autowired NotificationPushSubscriptionRepository pushSubscriptionRepository;
     @Autowired NotificationService notificationService;
+    @Autowired UserRepository userRepository;
+    @MockitoBean JavaMailSender mailSender;
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
@@ -75,7 +84,32 @@ class RecordsApplicationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.email").value("student@example.com"))
+                .andExpect(jsonPath("$.data.emailVerified").value(false))
                 .andExpect(jsonPath("$.data.password").doesNotExist());
+
+        mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
+                {"email":"student@example.com","password":"example-password"}
+                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("EMAIL_NOT_VERIFIED"));
+
+        mvc.perform(post("/auth/email-verification/request").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"student@example.com\"}"))
+                .andExpect(status().isOk());
+        ArgumentCaptor<SimpleMailMessage> verificationMail = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender, times(1)).send(verificationMail.capture());
+        String verificationCode = mailVerificationCode(verificationMail.getValue());
+        assertTrue(verificationCode.matches("[0-9]{5}"));
+        String wrongVerificationCode = verificationCode.equals("99999") ? "00000" : "99999";
+        mvc.perform(post("/auth/email-verification/confirm").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"student@example.com\",\"code\":\"" + wrongVerificationCode + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_OR_EXPIRED_EMAIL_TOKEN"));
+        mvc.perform(post("/auth/email-verification/confirm").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"student@example.com\",\"code\":\"" + verificationCode + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").isString())
+                .andExpect(jsonPath("$.data.refreshToken").isString());
 
         String response = mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
                 {"email":"student@example.com","password":"example-password"}
@@ -339,13 +373,80 @@ class RecordsApplicationTest {
                 .andExpect(jsonPath("$.error.details.studentNumber").exists());
     }
 
+    @Test
+    void passwordResetChangesPasswordAndRejectsReusedToken() throws Exception {
+        tokenFor("reset@example.com", "10321");
+        mvc.perform(post("/auth/password-reset/request").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"reset@example.com\"}"))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<SimpleMailMessage> mails = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender, times(2)).send(mails.capture());
+        String resetToken = mailToken(mails.getAllValues().getLast());
+        String body = "{\"token\":\"" + resetToken + "\",\"newPassword\":\"new-example-password\"}";
+        mvc.perform(post("/auth/password-reset/confirm").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+        mvc.perform(post("/auth/password-reset/confirm").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_OR_EXPIRED_EMAIL_TOKEN"));
+        mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"reset@example.com\",\"password\":\"example-password\"}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"reset@example.com\",\"password\":\"new-example-password\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/internal/metrics").header("X-Monitoring-Token", "test-monitoring-token"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("records_email_delivery_total")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("records_email_users_unverified")));
+    }
+
+    @Test
+    void accountDeletionRequiresPasswordAndRemovesOwnedData() throws Exception {
+        String token = tokenFor("delete-me@example.com", "10322");
+        String assignment = mvc.perform(post("/assignments").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"title":"함께 삭제할 과제","subject":"수학","dueAt":"2030-08-08T23:00:00+09:00"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String assignmentId = assignment.replaceFirst(".*\\\"id\\\":\\\"([^\\\"]+).*", "$1");
+
+        mvc.perform(delete("/users/me").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"wrong-password\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("INVALID_PASSWORD"));
+        assertTrue(userRepository.findByEmail("delete-me@example.com").isPresent());
+
+        mvc.perform(delete("/users/me").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"example-password\"}"))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+        assertTrue(userRepository.findByEmail("delete-me@example.com").isEmpty());
+        assertTrue(assignmentRepository.findById(java.util.UUID.fromString(assignmentId)).isEmpty());
+        mvc.perform(get("/users/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("INVALID_TOKEN"));
+    }
+
     private String tokenFor(String email, String studentNumber) throws Exception {
         mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON).content("""
                 {"name":"테스트학생","email":"%s","studentNumber":"%s","password":"example-password"}
                 """.formatted(email, studentNumber))).andExpect(status().isCreated());
+        var user = userRepository.findByEmail(email).orElseThrow();
+        user.verifyEmail(Instant.now());
+        userRepository.saveAndFlush(user);
         String response = mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
                 {"email":"%s","password":"example-password"}
                 """.formatted(email))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return response.replaceFirst(".*\\\"accessToken\\\":\\\"([^\\\"]+).*", "$1");
+    }
+
+    private static String mailToken(SimpleMailMessage message) {
+        return message.getText().replaceFirst("(?s).*token=([A-Za-z0-9_-]+).*", "$1");
+    }
+
+    private static String mailVerificationCode(SimpleMailMessage message) {
+        return message.getText().replaceFirst("(?s).*?([0-9]{5}).*", "$1");
     }
 }

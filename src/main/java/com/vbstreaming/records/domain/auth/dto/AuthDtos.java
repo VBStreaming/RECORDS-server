@@ -19,6 +19,16 @@ public final class AuthDtos {
 
     public record RefreshRequest(@NotBlank String refreshToken) { }
 
+    public record EmailRequest(@NotBlank @Email @Size(max = 254) String email) { }
+
+    public record EmailVerificationConfirmRequest(
+            @NotBlank @Email @Size(max = 254) String email,
+            @NotBlank @Pattern(regexp = "^[0-9]{5}$") String code) { }
+
+    public record PasswordResetConfirmRequest(
+            @NotBlank @Size(max = 256) String token,
+            @NotBlank @Size(min = 10, max = 128) String newPassword) { }
+
     public record TokenResponse(String accessToken, String refreshToken, String tokenType,
                                 int expiresIn, int refreshExpiresIn) { }
 }

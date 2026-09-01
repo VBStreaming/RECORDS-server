@@ -46,6 +46,36 @@ groups:
         annotations:
           summary: OpenAI assignment extraction failed
 
+      - alert: RecordsOpenAiCostSyncStale
+        expr: |
+          (time() - records_openai_actual_cost_last_sync_timestamp_seconds{job="records-server"} > 3600)
+          and on() (records_openai_actual_cost{job="records-server",currency="usd",period="month_to_date"} >= 0)
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: OpenAI actual cost has not been refreshed for over one hour
+
+      - alert: RecordsOpenAiCreditWarning
+        expr: |
+          records_openai_credit_consumed{job="records-server"}
+          / on(application,instance,job,currency) records_openai_credit_limit{job="records-server"} >= 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: OpenAI credit usage is above 80 percent
+
+      - alert: RecordsOpenAiCreditCritical
+        expr: |
+          records_openai_credit_consumed{job="records-server"}
+          / on(application,instance,job,currency) records_openai_credit_limit{job="records-server"} >= 0.95
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: OpenAI credit usage is above 95 percent
+
       - alert: RecordsWebPushFailure
         expr: increase(records_notifications_web_push_total{job="records-server",outcome=~"failed|exception"}[15m]) > 0
         labels:

@@ -26,6 +26,7 @@ public class User {
     @JdbcTypeCode(Types.CHAR)
     @Column(name = "student_number", nullable = false, length = 5) private String studentNumber;
     @Column(name = "password_hash", nullable = false, columnDefinition = "text") private String passwordHash;
+    @Column(name = "email_verified_at") private Instant emailVerifiedAt;
     @Column(name = "created_at", nullable = false) private Instant createdAt;
 
     public User(String name, String email, String studentNumber, String passwordHash) {
@@ -37,4 +38,8 @@ public class User {
 
     @PrePersist
     void onCreate() { if (createdAt == null) createdAt = Instant.now(); }
+
+    public boolean isEmailVerified() { return emailVerifiedAt != null; }
+    public void verifyEmail(Instant now) { if (emailVerifiedAt == null) emailVerifiedAt = now; }
+    public void changePassword(String passwordHash) { this.passwordHash = passwordHash; }
 }

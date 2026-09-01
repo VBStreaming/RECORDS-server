@@ -23,8 +23,24 @@ public final class Errors {
         return of(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "이메일 또는 비밀번호가 올바르지 않습니다.");
     }
 
+    public static ApplicationException invalidPassword() {
+        return of(HttpStatus.FORBIDDEN, "INVALID_PASSWORD", "비밀번호가 올바르지 않습니다.");
+    }
+
     public static ApplicationException duplicateEmail() {
         return of(HttpStatus.CONFLICT, "EMAIL_ALREADY_EXISTS", "이미 사용 중인 이메일입니다.");
+    }
+
+    public static ApplicationException emailNotVerified() {
+        return of(HttpStatus.FORBIDDEN, "EMAIL_NOT_VERIFIED", "이메일 인증이 필요합니다.");
+    }
+
+    public static ApplicationException invalidEmailToken() {
+        return of(HttpStatus.BAD_REQUEST, "INVALID_OR_EXPIRED_EMAIL_TOKEN", "유효하지 않거나 만료된 인증 코드입니다.");
+    }
+
+    public static ApplicationException emailDeliveryFailed() {
+        return of(HttpStatus.SERVICE_UNAVAILABLE, "EMAIL_DELIVERY_FAILED", "인증 이메일을 보내지 못했습니다.");
     }
 
     public static ApplicationException assignmentNotFound() {

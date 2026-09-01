@@ -33,4 +33,28 @@ public class AuthController {
     ApiResponse<AuthDtos.TokenResponse> refresh(@Valid @RequestBody AuthDtos.RefreshRequest request) {
         return ApiResponse.success(auth.refresh(request));
     }
+
+    @PostMapping("/auth/email-verification/request")
+    ApiResponse<Void> requestEmailVerification(@Valid @RequestBody AuthDtos.EmailRequest request) {
+        auth.requestEmailVerification(request);
+        return ApiResponse.success();
+    }
+
+    @PostMapping("/auth/email-verification/confirm")
+    ApiResponse<AuthDtos.TokenResponse> confirmEmailVerification(
+            @Valid @RequestBody AuthDtos.EmailVerificationConfirmRequest request) {
+        return ApiResponse.success(auth.confirmEmailVerification(request));
+    }
+
+    @PostMapping("/auth/password-reset/request")
+    ApiResponse<Void> requestPasswordReset(@Valid @RequestBody AuthDtos.EmailRequest request) {
+        auth.requestPasswordReset(request);
+        return ApiResponse.success();
+    }
+
+    @PostMapping("/auth/password-reset/confirm")
+    ApiResponse<Void> confirmPasswordReset(@Valid @RequestBody AuthDtos.PasswordResetConfirmRequest request) {
+        auth.confirmPasswordReset(request);
+        return ApiResponse.success();
+    }
 }

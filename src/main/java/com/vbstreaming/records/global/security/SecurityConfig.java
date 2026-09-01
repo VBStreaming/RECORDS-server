@@ -54,6 +54,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/health", "/internal/metrics", "/auth/signup", "/auth/login", "/auth/refresh",
+                                "/auth/email-verification/**", "/auth/password-reset/**",
                                 "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(new MonitoringTokenFilter(recordsProperties), UsernamePasswordAuthenticationFilter.class)

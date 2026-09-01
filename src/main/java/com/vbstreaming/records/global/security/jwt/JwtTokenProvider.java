@@ -55,6 +55,9 @@ public class JwtTokenProvider implements AuthTokenRepository {
     }
 
     @Override
+    public void revokeRefreshTokens(UUID userId) { refreshTokens.deleteByUserId(userId); }
+
+    @Override
     public Optional<JwtPayload> parsePayload(String token) {
         try {
             return Optional.of(toJwtPayload(getClaims(token)));

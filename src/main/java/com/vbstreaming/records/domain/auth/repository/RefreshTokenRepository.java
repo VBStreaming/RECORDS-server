@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
+    void deleteByUserId(UUID userId);
+
     @Modifying
     @Query("update RefreshToken token set token.consumedAt = :now "
             + "where token.id = :id and token.userId = :userId "
