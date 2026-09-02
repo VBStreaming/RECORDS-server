@@ -222,6 +222,44 @@ class RecordsApplicationTest {
     }
 
     @Test
+    void batchAssignmentCreationPersistsStartDatesAndIsIdempotent() throws Exception {
+        String token = tokenFor("batch@example.com", "10321");
+        String body = """
+                {"extractionBatchId":"batch-1","assignments":[
+                  {"clientAssignmentId":"draft-1","sourceImageId":"image-1","title":"수학 문제집","subject":"수학","startDate":"2030-08-01","dueDate":"2030-08-05","dueTime":"18:00","reminderEnabled":true},
+                  {"clientAssignmentId":"draft-2","sourceImageId":"image-1","title":"영어 단어","subject":"영어","startDate":null,"dueDate":"2030-08-06","dueTime":null,"reminderEnabled":false}
+                ]}
+                """;
+        long before = assignmentRepository.count();
+        String first = mvc.perform(post("/assignments/batch").header("Authorization", "Bearer " + token)
+                        .header("Idempotency-Key", "batch-key-1").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data").isArray())
+                .andExpect(jsonPath("$.data", org.hamcrest.Matchers.hasSize(2)))
+                .andExpect(jsonPath("$.data[0].startDate").value("2030-08-01"))
+                .andExpect(jsonPath("$.data[1].startDate").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data[0].dueTime").value("18:00:00"))
+                .andExpect(jsonPath("$.data[1].dueTime").value(org.hamcrest.Matchers.nullValue()))
+                .andReturn().getResponse().getContentAsString();
+        assertEquals(before + 2, assignmentRepository.count());
+
+        String replay = mvc.perform(post("/assignments/batch").header("Authorization", "Bearer " + token)
+                        .header("Idempotency-Key", "batch-key-1").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        assertEquals(before + 2, assignmentRepository.count());
+        assertEquals(first, replay);
+
+        mvc.perform(post("/assignments/batch").header("Authorization", "Bearer " + token)
+                        .header("Idempotency-Key", "batch-key-invalid").contentType(MediaType.APPLICATION_JSON).content("""
+                                {"extractionBatchId":"batch-invalid","assignments":[{"clientAssignmentId":"draft-invalid","title":"잘못된 기간","subject":"수학","startDate":"2030-08-07","dueDate":"2030-08-06","dueTime":"18:00","reminderEnabled":true}]}
+                                """))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+        assertEquals(before + 2, assignmentRepository.count());
+    }
+
+    @Test
     void notificationSchedulesFollowDeadlineAndPreferenceChanges() throws Exception {
         String token = tokenFor("notifications@example.com", "10318");
         LocalDate dueDate = LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(10);

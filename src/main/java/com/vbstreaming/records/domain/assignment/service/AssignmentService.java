@@ -2,6 +2,8 @@ package com.vbstreaming.records.domain.assignment.service;
 
 import com.vbstreaming.records.domain.assignment.dto.AssignmentDtos;
 import com.vbstreaming.records.domain.assignment.entity.Assignment;
+import com.vbstreaming.records.domain.assignment.entity.AssignmentBatchRequest;
+import com.vbstreaming.records.domain.assignment.repository.AssignmentBatchRequestRepository;
 import com.vbstreaming.records.domain.assignment.repository.AssignmentRepository;
 import com.vbstreaming.records.domain.notification.service.NotificationService;
 import com.vbstreaming.records.global.exception.Errors;
@@ -11,10 +13,15 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.OffsetDateTime;
+import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Map;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AssignmentService {
     public static final ZoneId KOREA_ZONE = ZoneId.of("Asia/Seoul");
     private final AssignmentRepository assignments;
+    private final AssignmentBatchRequestRepository batchRequests;
     private final NotificationService notifications;
     private final Clock clock;
 
@@ -31,7 +39,8 @@ public class AssignmentService {
     public AssignmentDtos.Response create(UUID userId, AssignmentDtos.CreateRequest request) {
         String title = validTitle(request.title());
         Instant now = Instant.now(clock);
-        Assignment assignment = new Assignment(userId, title, request.subject(), request.dueAt().toInstant(),
+        validateStartDate(request.startDate(), request.dueAt().toLocalDate());
+        Assignment assignment = new Assignment(userId, title, request.subject(), request.startDate(), request.dueAt().toInstant(),
                 request.notificationsEnabled(), now);
         Assignment saved = assignments.save(assignment);
         notifications.rebuildForAssignment(saved);
@@ -65,7 +74,17 @@ public class AssignmentService {
             if (!assignment.getTitle().equals(title)) { assignment.setTitle(title); changed = true; }
         }
         if (request.subject() != null && !request.subject().equals(assignment.getSubject())) { assignment.setSubject(request.subject()); changed = true; }
-        if (request.dueAt() != null && !assignment.getDueAt().equals(request.dueAt().toInstant())) { assignment.setDueAt(request.dueAt().toInstant()); changed = true; }
+        if (request.dueAt() != null && !assignment.getDueAt().equals(request.dueAt().toInstant())) {
+            validateStartDate(assignment.getStartDate(), request.dueAt().toLocalDate());
+            assignment.setDueAt(request.dueAt().toInstant());
+            assignment.setDueTime(request.dueAt().toLocalTime().withNano(0));
+            changed = true;
+        }
+        if (request.startDateProvided() && !java.util.Objects.equals(request.startDate(), assignment.getStartDate())) {
+            validateStartDate(request.startDate(), request.dueAt() == null ? assignment.getDueAt().atZone(KOREA_ZONE).toLocalDate() : request.dueAt().toLocalDate());
+            assignment.setStartDate(request.startDate());
+            changed = true;
+        }
         if (request.notificationsEnabled() != null && assignment.isNotificationsEnabled() != request.notificationsEnabled()) {
             assignment.setNotificationsEnabled(request.notificationsEnabled());
             changed = true;
@@ -96,6 +115,32 @@ public class AssignmentService {
         assignments.delete(assignment);
     }
 
+    @Transactional
+    public List<AssignmentDtos.Response> createBatch(UUID userId, AssignmentDtos.BatchCreateRequest request, String idempotencyKey) {
+        String key = idempotencyKey == null ? "" : idempotencyKey.trim();
+        if (key.isEmpty() || key.length() > 128) throw Errors.validation();
+        AssignmentBatchRequest previous = batchRequests.findByUserIdAndIdempotencyKey(userId, key).orElse(null);
+        if (previous != null) return replay(userId, previous);
+
+        Instant now = Instant.now(clock);
+        List<Assignment> toCreate = new ArrayList<>();
+        java.util.Set<String> clientIds = new java.util.HashSet<>();
+        for (AssignmentDtos.BatchItem item : request.assignments()) {
+            if (!clientIds.add(item.clientAssignmentId())) throw Errors.validation();
+            validateStartDate(item.startDate(), item.dueDate());
+            LocalTime requestedDueTime = item.parsedDueTime();
+            LocalTime dueTime = requestedDueTime == null ? LocalTime.of(23, 59) : requestedDueTime;
+            Instant dueAt = item.dueDate().atTime(dueTime).atZone(KOREA_ZONE).toInstant();
+            toCreate.add(new Assignment(userId, validTitle(item.title()), item.subject().trim(), item.startDate(), dueAt,
+                    requestedDueTime, item.reminderEnabled(), now));
+        }
+        List<Assignment> saved = assignments.saveAll(toCreate);
+        saved.forEach(notifications::rebuildForAssignment);
+        String assignmentIds = saved.stream().map(assignment -> assignment.getId().toString()).collect(Collectors.joining(","));
+        batchRequests.save(new AssignmentBatchRequest(userId, key, request.extractionBatchId(), assignmentIds, now));
+        return saved.stream().map(assignment -> response(assignment, now)).toList();
+    }
+
     @Transactional(readOnly = true)
     public AssignmentDtos.DashboardResponse dashboard(UUID userId) {
         Instant now = Instant.now(clock);
@@ -112,6 +157,25 @@ public class AssignmentService {
         return title;
     }
 
+    private static void validateStartDate(LocalDate startDate, LocalDate dueDate) {
+        if (startDate != null && (dueDate == null || startDate.isAfter(dueDate))) throw Errors.validation();
+    }
+
+    private List<AssignmentDtos.Response> replay(UUID userId, AssignmentBatchRequest batch) {
+        List<UUID> ids;
+        try {
+            ids = List.of(batch.getAssignmentIds().split(",")).stream().map(UUID::fromString).toList();
+        } catch (RuntimeException ex) {
+            throw Errors.validation();
+        }
+        Map<UUID, Assignment> byId = assignments.findAllById(ids).stream()
+                .filter(assignment -> assignment.getUserId().equals(userId))
+                .collect(Collectors.toMap(Assignment::getId, Function.identity()));
+        if (byId.size() != ids.size()) throw Errors.assignmentNotFound();
+        Instant now = Instant.now(clock);
+        return ids.stream().map(id -> response(byId.get(id), now)).toList();
+    }
+
     static int dayOffset(Instant dueAt, Instant now) {
         LocalDate due = dueAt.atZone(KOREA_ZONE).toLocalDate();
         LocalDate current = now.atZone(KOREA_ZONE).toLocalDate();
@@ -122,6 +186,6 @@ public class AssignmentService {
         int offset = dayOffset(a.getDueAt(), now);
         String label = offset > 0 ? "D-" + offset : offset == 0 ? "D-Day" : Math.abs(offset) + "일 지남";
         return new AssignmentDtos.Response(a.getId(), a.getTitle(), a.getSubject(), a.getDueAt().atOffset(ZoneOffset.UTC).toInstant(), a.isNotificationsEnabled(),
-                a.getCompletedAt() != null, a.getCompletedAt(), offset, label, a.getCreatedAt(), a.getUpdatedAt());
+                a.getCompletedAt() != null, a.getCompletedAt(), offset, label, a.getCreatedAt(), a.getUpdatedAt(), a.getStartDate(), a.getDueTime());
     }
 }
