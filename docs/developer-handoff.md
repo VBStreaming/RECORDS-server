@@ -48,9 +48,44 @@
 
 상세 계약은 [`notifications.md`](notifications.md)를 따른다.
 
-### AI-001 사진에서 과제 추출이 불안정함 — P1 (검토 UI 완료, 실호출 PoC 대기)
+### AI 사진 분석·다건 저장
 
-서버 `domain/extraction/service/ExtractionService.java`는 이미지를 JPEG로 전처리한 뒤 OpenAI에 구조화 응답을 요청한다. 웹은 사진 선택과 분석 실행을 분리하고, 여러 후보 선택·`needsReview` 강조·빈 날짜 저장 방지를 제공한다. 실제 OpenAI 호출은 mock 테스트로 대체되며, 실기기 성공률은 비식별 이미지 PoC가 필요하다.
+서버 `domain/extraction/service/ExtractionService.java`는 이미지를 JPEG로 전처리한 뒤 OpenAI에 이미지 전체의 모든 과제를 `assignments[]`로 반환하도록 요청한다. 프론트는 사진마다 `X-Extraction-Batch-Id`, `X-Client-Image-Id`, `X-Image-Index` 헤더를 전달하므로 여러 사진과 각 사진의 원본 과제를 추적할 수 있다.
+
+검토 결과는 `images[].assignments[]`를 모두 합쳐 표시하고 자동 저장하지 않는다. 사진별 분석 실패는 `FAILED` 상태와 재시도 대상으로만 남기며 성공한 사진의 과제는 유지한다. 사용자가 수정·선택한 과제는 `POST /assignments/batch`와 `Idempotency-Key`로 한 트랜잭션에 저장한다.
+
+다건 추출 응답의 핵심 구조는 다음과 같다.
+
+```json
+{
+  "extractionBatchId": "batch-uuid",
+  "referenceDate": "2026-09-02",
+  "timezone": "Asia/Seoul",
+  "images": [{
+    "imageId": "image-uuid",
+    "imageIndex": 0,
+    "status": "COMPLETED",
+    "assignments": [{
+      "assignmentId": "assignment-uuid",
+      "sourceOrder": 0,
+      "title": "수학 문제집",
+      "subject": "수학",
+      "startDate": null,
+      "dueDate": "2026-09-05",
+      "dueTime": null,
+      "sourceText": "수학 문제집 9/5",
+      "confidence": null,
+      "needsReview": false,
+      "warnings": [],
+      "possibleDuplicateOf": null
+    }],
+    "errorMessage": null
+  }],
+  "summary": {"totalImages": 1, "completedImages": 1, "failedImages": 0, "totalAssignments": 1}
+}
+```
+
+`startDate`와 `dueTime`은 nullable이다. 시작일은 마감일보다 늦을 수 없다. `dueTime`이 없는 경우 `dueAt`은 알림 스케줄 계산을 위해 23:59로 만들지만 응답과 DB의 `dueTime`은 `null`로 보존한다.
 
 완료 조건:
 
