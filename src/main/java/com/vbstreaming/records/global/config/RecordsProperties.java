@@ -34,7 +34,7 @@ public record RecordsProperties(
         openaiModel = openaiModel == null ? "gpt-5-nano" : openaiModel;
         openaiImageDetail = openaiImageDetail == null ? "high" : openaiImageDetail;
         openaiMaxOutputTokens = openaiMaxOutputTokens == 0 ? 400 : openaiMaxOutputTokens;
-        openaiMaxRequests = openaiMaxRequests == 0 ? 14 : openaiMaxRequests;
+        openaiMaxRequests = Math.max(openaiMaxRequests, 0);
         openaiInputUsdPerMillion = openaiInputUsdPerMillion <= 0 ? 0.05 : openaiInputUsdPerMillion;
         openaiCachedInputUsdPerMillion = openaiCachedInputUsdPerMillion <= 0 ? 0.005 : openaiCachedInputUsdPerMillion;
         openaiOutputUsdPerMillion = openaiOutputUsdPerMillion <= 0 ? 0.40 : openaiOutputUsdPerMillion;

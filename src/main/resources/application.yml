@@ -75,7 +75,8 @@ records:
   openai-model: ${OPENAI_MODEL:gpt-5-mini}
   openai-image-detail: ${OPENAI_IMAGE_DETAIL:high}
   openai-max-output-tokens: ${OPENAI_MAX_OUTPUT_TOKENS:2000}
-  openai-max-requests: ${OPENAI_MAX_REQUESTS:14}
+  # 0 disables the process-lifetime guard; set a positive value explicitly when needed.
+  openai-max-requests: ${OPENAI_MAX_REQUESTS:0}
   openai-input-usd-per-million: ${OPENAI_INPUT_USD_PER_MILLION:0.25}
   openai-cached-input-usd-per-million: ${OPENAI_CACHED_INPUT_USD_PER_MILLION:0.025}
   openai-output-usd-per-million: ${OPENAI_OUTPUT_USD_PER_MILLION:2.00}

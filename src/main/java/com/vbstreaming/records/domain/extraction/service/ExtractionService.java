@@ -63,7 +63,8 @@ public class ExtractionService {
         if (client == null) {
             throw Errors.extractionDisabled();
         }
-        if (requestCount.incrementAndGet() > properties.openaiMaxRequests()) {
+        if (properties.openaiMaxRequests() > 0
+                && requestCount.incrementAndGet() > properties.openaiMaxRequests()) {
             usageMetrics.recordRejection("local_limit");
             throw Errors.rateLimited();
         }
