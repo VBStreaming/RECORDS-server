@@ -84,8 +84,11 @@ public class ExtractionService {
                     .build();
             StructuredResponseCreateParams<AiPayload> params = StructuredResponseCreateParams.<AiPayload>builder()
                     .model(properties.openaiModel())
-                    .instructions("제공된 사진의 과제만 추출하세요. 사진 전체를 끝까지 확인하고 모든 과제를 assignments 배열에 반환하세요."
-                            + " 불명확한 값은 null로 두고 needsReview를 true로 설정하며 warnings에 이유를 적으세요. 과제를 저장하지 마세요.")
+                    .instructions("제공된 사진의 과제만 추출하세요. 사진 전체를 끝까지 확인하고 모든 과제를 assignments 배열에 반환하세요. "
+                            + "각 과제의 title에는 과제의 핵심 제목이나 해야 할 일만 넣고, subject에는 과목명만 넣으세요. "
+                            + "날짜·시간·평가일·제출일·주제 설명·반/번호·일정 메모·괄호 속 부가정보를 title에 넣지 말고 각각 dueDate, dueTime 또는 sourceText로 분리하세요. "
+                            + "조 편성, 대기, 단순 일정 안내처럼 실제로 해야 할 일이 아닌 항목은 과제로 만들지 마세요. "
+                            + "불명확한 값은 null로 두고 needsReview를 true로 설정하며 warnings에 이유를 적으세요. 과제를 저장하지 마세요.")
                     .inputOfResponse(List.of(ResponseInputItem.ofEasyInputMessage(input)))
                     .text(AiPayload.class, JsonSchemaLocalValidation.YES)
                     .reasoning(Reasoning.builder().effort(ReasoningEffort.MINIMAL).build())
@@ -164,7 +167,11 @@ public class ExtractionService {
                 + "오늘 날짜는 Asia/Seoul 기준 " + LocalDate.now(SEOUL) + "이다. "
                 + "사진 전체를 확인하고 사진 안의 모든 과제를 assignments 배열의 별도 요소로 반환하라. 첫 번째 과제만 반환하거나 여러 과제를 합치지 마라. "
                 + "번호, 글머리표, 표의 행, 과목 구역, 시각적으로 떨어진 해야 할 일은 각각 별도 과제다. 한 과제의 여러 줄은 하나로 합친다. "
-                + "헤더·날짜 제목·메뉴명·단순 공지는 과제로 만들지 않는다. 이미지에 없는 내용을 추측하지 않는다. "
+                + "헤더·날짜 제목·메뉴명·단순 공지·조 편성·대기·일정 안내만 있는 항목은 과제로 만들지 않는다. 이미지에 없는 내용을 추측하지 않는다. "
+                + "title은 짧은 핵심 과제명 또는 해야 할 일만 작성한다. title에 과목명, 평가일, 제출일, 날짜, 시간, 주제 설명, 반/번호, 장소, 괄호 속 일정 메모를 넣지 않는다. "
+                + "예를 들어 '영어 듣기/말하기 수행평가: 직무 상황에서 도움을 요청하고 조언하는 역할극 (평가일 9월 9일)'은 "
+                + "title='듣기/말하기 수행평가', subject='영어', dueDate='2026-09-09'처럼 날짜 값으로 분리한다. 주제 설명은 sourceText에만 보존한다. "
+                + "subject는 사진에 명시된 과목명만 넣고 title이나 설명을 subject로 복사하지 않는다. 과목을 확실히 알 수 없으면 null이다. "
                 + "날짜 하나는 dueDate, 명시된 기간의 앞/뒤 날짜는 startDate/dueDate로 반환한다. 시작일을 임의로 오늘로 만들지 않는다. "
                 + "상대 날짜는 referenceDate와 Asia/Seoul을 기준으로 해석하고 확실하지 않으면 null과 warning을 반환한다. "
                 + "날짜는 YYYY-MM-DD, 시간은 HH:mm이다. title은 해야 할 일, subject는 과목명이며 불확실하면 null이다. "
