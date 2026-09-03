@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
 @OpenAPIDefinition(
-        info = @Info(title = "RECORDS API", description = "RECORDS backend API", version = "1.0.0")
+        info = @Info(title = "곌린더 API", description = "곌린더 backend API", version = "1.0.0")
 )
 @SecurityScheme(
         name = "bearerAuth",
@@ -23,7 +23,7 @@ public class SwaggerConfig {
     @Bean
     OpenAPI openAPI() {
         return new OpenAPI()
-                .info(new io.swagger.v3.oas.models.info.Info().title("RECORDS API").description("RECORDS backend API").version("1.0.0"))
+                .info(new io.swagger.v3.oas.models.info.Info().title("곌린더 API").description("곌린더 backend API").version("1.0.0"))
                 .addSecurityItem(new SecurityRequirement().addList("bearerAuth"))
                 .components(new io.swagger.v3.oas.models.Components()
                         .addSecuritySchemes("bearerAuth", new io.swagger.v3.oas.models.security.SecurityScheme()

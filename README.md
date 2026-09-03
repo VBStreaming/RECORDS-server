@@ -1,4 +1,4 @@
-# RECORDS Spring server
+# 곌린더 Spring server
 
 현재 FastAPI HTTP 계약을 유지하는 Spring Boot 4.1 서버다. 로컬 환경은 Java 21과 Docker를 사용한다.
 

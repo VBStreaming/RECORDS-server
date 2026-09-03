@@ -95,12 +95,12 @@ VITE_API_BASE_URL=https://<public-api-origin>
 | iOS Safari 탭 | 권한 요청 불가 | 일반 탭에서는 Web Push 대상이 아님 | 홈 화면 설치 안내를 보여야 함 |
 | iOS 홈 화면 웹앱 | 앱 안의 직접 탭으로 권한 요청 | iOS/iPadOS 16.4+, HTTPS, 홈 화면 추가 | 시스템 권한 팝업, subscription 등록, 백그라운드 수신 |
 
-iOS Web Push는 Safari 탭이 아니라 홈 화면에 추가된 standalone 웹앱에서만 지원된다. 따라서 클라이언트는 `Notification.permission`만 보고 버튼을 숨기지 말고, iOS·비 standalone 상태에는 홈 화면 설치 안내를 표시해야 한다. 이미 `denied`인 경우에는 설정 앱에서 RECORDS 알림을 다시 허용하도록 안내한다.
+iOS Web Push는 Safari 탭이 아니라 홈 화면에 추가된 standalone 웹앱에서만 지원된다. 따라서 클라이언트는 `Notification.permission`만 보고 버튼을 숨기지 말고, iOS·비 standalone 상태에는 홈 화면 설치 안내를 표시해야 한다. 이미 `denied`인 경우에는 설정 앱에서 곌린더 알림을 다시 허용하도록 안내한다.
 
 ## 개발 완료 조건
 
 - Android Chrome과 Android 홈 화면 앱에서 허용 직후 subscription 등록 API가 `2xx`다.
-- iOS 16.4 이상에서 Safari 공유 → 홈 화면 추가 → RECORDS 실행 → 알림 버튼 탭 순서로 시스템 권한 팝업이 뜬다.
+- iOS 16.4 이상에서 Safari 공유 → 홈 화면 추가 → 곌린더 실행 → 알림 버튼 탭 순서로 시스템 권한 팝업이 뜬다.
 - 권한 거부·VAPID 설정 누락·subscription 발급 실패가 각각 사용자에게 구분되어 표시된다.
 - Web Push endpoint가 404/410이면 subscription을 삭제하고, 일시적 전송 오류는 알림을 delivered 처리하지 않는다.
 - 과제 수정·완료·삭제 뒤 이미 전달된 알림은 보존하고, 미전달 예약만 재계산한다.

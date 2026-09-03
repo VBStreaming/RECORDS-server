@@ -36,14 +36,14 @@ public class AuthEmailService {
     }
 
     public void sendVerification(User user, String code) {
-        send("verification", user.getEmail(), "RECORDS 이메일 인증",
-                "RECORDS 이메일 인증 코드입니다.\n\n"
+        send("verification", user.getEmail(), "곌린더 이메일 인증",
+                "곌린더 이메일 인증 코드입니다.\n\n"
                         + code
                         + "\n\n앱의 인증 화면에 5자리 코드를 입력해주세요. 이 코드는 10분 동안 유효합니다.");
     }
 
     public void sendPasswordReset(User user, String token) {
-        send("password_reset", user.getEmail(), "RECORDS 비밀번호 재설정",
+        send("password_reset", user.getEmail(), "곌린더 비밀번호 재설정",
                 "아래 링크에서 비밀번호를 재설정해주세요.\n\n"
                         + properties.appBaseUrl() + "/reset-password?token=" + token
                         + "\n\n이 링크는 30분 동안 유효합니다.");
