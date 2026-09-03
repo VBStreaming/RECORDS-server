@@ -53,6 +53,7 @@ public class SecurityConfig {
                                 ErrorResponse.of(403, CommonStatusCode.FORBIDDEN.getCode(), CommonStatusCode.FORBIDDEN.getMessage()))))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/shared-assignments/**").permitAll()
                         .requestMatchers("/health", "/internal/metrics", "/auth/signup", "/auth/login", "/auth/refresh",
                                 "/auth/email-verification/**", "/auth/password-reset/**",
                                 "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()

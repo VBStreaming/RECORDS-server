@@ -59,6 +59,11 @@ public class AssignmentController {
         return ApiResponse.success(service.get(currentActorProvider.getCurrentActor().userId(), id));
     }
 
+    @PostMapping("/{id}/share") @ResponseStatus(HttpStatus.CREATED)
+    ApiResponse<AssignmentDtos.ShareResponse> share(@PathVariable UUID id) {
+        return ApiResponse.created(service.createShare(currentActorProvider.getCurrentActor().userId(), id));
+    }
+
     @PatchMapping("/{id}") ApiResponse<AssignmentDtos.Response> update(@PathVariable UUID id, @Valid @RequestBody AssignmentDtos.UpdateRequest request) {
         return ApiResponse.success(service.update(currentActorProvider.getCurrentActor().userId(), id, request));
     }

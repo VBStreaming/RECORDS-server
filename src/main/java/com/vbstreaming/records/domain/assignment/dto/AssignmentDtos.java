@@ -92,6 +92,11 @@ public final class AssignmentDtos {
                            Instant completedAt, int dayOffset, String deadlineLabel, Instant createdAt, Instant updatedAt,
                            LocalDate startDate, LocalTime dueTime) { }
 
+    public record ShareResponse(String token, Instant expiresAt) { }
+
+    public record SharedResponse(String title, String subject, Instant dueAt, boolean notificationsEnabled,
+                                 LocalDate startDate, LocalTime dueTime, Instant expiresAt) { }
+
     public record BatchCreateRequest(@NotBlank @Size(max = 100) String extractionBatchId,
                                      @NotEmpty @Size(max = 100) List<@Valid BatchItem> assignments) { }
 

@@ -47,6 +47,10 @@ public final class Errors {
         return of(HttpStatus.NOT_FOUND, "ASSIGNMENT_NOT_FOUND", "과제를 찾을 수 없습니다.");
     }
 
+    public static ApplicationException assignmentShareNotFound() {
+        return of(HttpStatus.NOT_FOUND, "ASSIGNMENT_SHARE_NOT_FOUND", "공유 링크를 찾을 수 없습니다.");
+    }
+
     public static ApplicationException notificationNotFound() {
         return of(HttpStatus.NOT_FOUND, "NOTIFICATION_NOT_FOUND", "알림을 찾을 수 없습니다.");
     }

@@ -3,8 +3,10 @@ package com.vbstreaming.records.domain.assignment.service;
 import com.vbstreaming.records.domain.assignment.dto.AssignmentDtos;
 import com.vbstreaming.records.domain.assignment.entity.Assignment;
 import com.vbstreaming.records.domain.assignment.entity.AssignmentBatchRequest;
+import com.vbstreaming.records.domain.assignment.entity.AssignmentShare;
 import com.vbstreaming.records.domain.assignment.repository.AssignmentBatchRequestRepository;
 import com.vbstreaming.records.domain.assignment.repository.AssignmentRepository;
+import com.vbstreaming.records.domain.assignment.repository.AssignmentShareRepository;
 import com.vbstreaming.records.domain.notification.service.NotificationService;
 import com.vbstreaming.records.global.exception.Errors;
 import java.time.Clock;
@@ -16,9 +18,13 @@ import java.time.OffsetDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.List;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -30,8 +36,11 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class AssignmentService {
     public static final ZoneId KOREA_ZONE = ZoneId.of("Asia/Seoul");
+    private static final SecureRandom SHARE_RANDOM = new SecureRandom();
+    private static final long SHARE_VALID_DAYS = 30;
     private final AssignmentRepository assignments;
     private final AssignmentBatchRequestRepository batchRequests;
+    private final AssignmentShareRepository shares;
     private final NotificationService notifications;
     private final Clock clock;
 
@@ -64,6 +73,38 @@ public class AssignmentService {
 
     @Transactional(readOnly = true)
     public AssignmentDtos.Response get(UUID userId, UUID id) { return response(owned(userId, id), Instant.now(clock)); }
+
+    @Transactional
+    public AssignmentDtos.ShareResponse createShare(UUID userId, UUID assignmentId) {
+        Assignment assignment = owned(userId, assignmentId);
+        Instant now = Instant.now(clock);
+        shares.findByAssignmentIdAndRevokedAtIsNull(assignment.getId()).ifPresent(share -> share.setRevokedAt(now));
+        shares.flush();
+        String token = newShareToken();
+        Instant expiresAt = now.plus(SHARE_VALID_DAYS, ChronoUnit.DAYS);
+        shares.save(new AssignmentShare(assignment.getId(), hashShareToken(token), expiresAt, now));
+        return new AssignmentDtos.ShareResponse(token, expiresAt);
+    }
+
+    @Transactional(readOnly = true)
+    public AssignmentDtos.SharedResponse getShared(String token) {
+        AssignmentShare share = activeShare(token);
+        Assignment assignment = assignments.findById(share.getAssignmentId()).orElseThrow(Errors::assignmentShareNotFound);
+        return new AssignmentDtos.SharedResponse(assignment.getTitle(), assignment.getSubject(), assignment.getDueAt(),
+                assignment.isNotificationsEnabled(), assignment.getStartDate(), assignment.getDueTime(), share.getExpiresAt());
+    }
+
+    @Transactional
+    public AssignmentDtos.Response addShared(UUID userId, String token) {
+        AssignmentShare share = activeShare(token);
+        Assignment source = assignments.findById(share.getAssignmentId()).orElseThrow(Errors::assignmentShareNotFound);
+        Instant now = Instant.now(clock);
+        Assignment copy = new Assignment(userId, source.getTitle(), source.getSubject(), source.getStartDate(), source.getDueAt(),
+                source.getDueTime(), source.isNotificationsEnabled(), now);
+        Assignment saved = assignments.save(copy);
+        notifications.rebuildForAssignment(saved);
+        return response(saved, now);
+    }
 
     @Transactional
     public AssignmentDtos.Response update(UUID userId, UUID id, AssignmentDtos.UpdateRequest request) {
@@ -150,6 +191,27 @@ public class AssignmentService {
     }
 
     private Assignment owned(UUID userId, UUID id) { return assignments.findByIdAndUserId(id, userId).orElseThrow(Errors::assignmentNotFound); }
+
+    private AssignmentShare activeShare(String token) {
+        if (token == null || token.isBlank()) throw Errors.assignmentShareNotFound();
+        AssignmentShare share = shares.findByTokenHash(hashShareToken(token)).orElseThrow(Errors::assignmentShareNotFound);
+        if (share.getRevokedAt() != null || !share.getExpiresAt().isAfter(Instant.now(clock))) throw Errors.assignmentShareNotFound();
+        return share;
+    }
+
+    private static String newShareToken() {
+        byte[] value = new byte[32];
+        SHARE_RANDOM.nextBytes(value);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(value);
+    }
+
+    private static String hashShareToken(String token) {
+        try {
+            return java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is not available", exception);
+        }
+    }
 
     private static String validTitle(String value) {
         String title = value == null ? "" : value.trim();

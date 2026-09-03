@@ -183,6 +183,48 @@ class RecordsApplicationTest {
     }
 
     @Test
+    void assignmentShareCanBeViewedPubliclyAndAddedToAnotherAccount() throws Exception {
+        String ownerToken = tokenFor("share-owner@example.com", "10324");
+        String assignment = mvc.perform(post("/assignments").header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"title":"공유할 과제","subject":"수학","dueAt":"2030-08-08T18:00:00+09:00","notificationsEnabled":false}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String assignmentId = assignment.replaceFirst(".*\\\"id\\\":\\\"([^\\\"]+).*", "$1");
+        String share = mvc.perform(post("/assignments/" + assignmentId + "/share")
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.token").isString())
+                .andExpect(jsonPath("$.data.expiresAt").isString())
+                .andReturn().getResponse().getContentAsString();
+        String shareToken = share.replaceFirst(".*\\\"token\\\":\\\"([^\\\"]+).*", "$1");
+
+        mvc.perform(get("/shared-assignments/" + shareToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.title").value("공유할 과제"))
+                .andExpect(jsonPath("$.data.subject").value("수학"));
+
+        String recipientToken = tokenFor("share-recipient@example.com", "10325");
+        mvc.perform(post("/shared-assignments/" + shareToken + "/add")
+                        .header("Authorization", "Bearer " + recipientToken))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.title").value("공유할 과제"))
+                .andExpect(jsonPath("$.data.subject").value("수학"));
+
+        String replacementShare = mvc.perform(post("/assignments/" + assignmentId + "/share")
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String replacementToken = replacementShare.replaceFirst(".*\\\"token\\\":\\\"([^\\\"]+).*", "$1");
+        mvc.perform(get("/shared-assignments/" + shareToken))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("ASSIGNMENT_SHARE_NOT_FOUND"));
+        mvc.perform(get("/shared-assignments/" + replacementToken))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void routingAndDisabledExtractionUseApiEnvelope() throws Exception {
         String token = tokenFor("extraction@example.com", "10316");
         mvc.perform(get("/not-an-api").header("Authorization", "Bearer " + token))
