@@ -321,6 +321,16 @@ class RecordsApplicationTest {
         assertTrue(initial.stream().anyMatch(notification -> notification.getOffsetMinutes() == -1));
         assertTrue(initial.stream().anyMatch(notification -> notification.getOffsetMinutes() == 0));
         assertTrue(initial.stream().anyMatch(notification -> notification.getOffsetMinutes() == 60));
+        assertEquals("알림 테스트 마감까지 7일 남았습니다.", initial.stream()
+                .filter(notification -> notification.getType() == NotificationType.D_MINUS_7).findFirst().orElseThrow().getMessage());
+        assertEquals("알림 테스트 마감까지 4일 남았습니다.", initial.stream()
+                .filter(notification -> notification.getType() == NotificationType.D_MINUS_4).findFirst().orElseThrow().getMessage());
+        assertEquals("알림 테스트 마감이 내일입니다.", initial.stream()
+                .filter(notification -> notification.getType() == NotificationType.D_MINUS_1).findFirst().orElseThrow().getMessage());
+        assertEquals("알림 테스트 마감이 오늘입니다.", initial.stream()
+                .filter(notification -> notification.getType() == NotificationType.D_DAY).findFirst().orElseThrow().getMessage());
+        assertEquals("알림 테스트 마감까지 1시간 남았습니다.", initial.stream()
+                .filter(notification -> notification.getType() == NotificationType.BEFORE_DEADLINE).findFirst().orElseThrow().getMessage());
 
         mvc.perform(patch("/assignments/" + assignmentId).header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)

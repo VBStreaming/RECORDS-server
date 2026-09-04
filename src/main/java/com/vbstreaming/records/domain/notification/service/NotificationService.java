@@ -139,13 +139,13 @@ public class NotificationService {
         Instant beforeAt = dueAt.minusSeconds(beforeMinutes * 60L);
         if (beforeAt.isAfter(now) && beforeAt.isBefore(dueAt)) {
             schedules.add(new Notification(assignment.getUserId(), assignment.getId(), NotificationType.BEFORE_DEADLINE,
-                    beforeMinutes, "마감 임박 알림", assignment.getTitle() + " 마감까지 " + beforeLabel(beforeMinutes) + " 남았습니다.",
+                    beforeMinutes, "마감 임박 알림", message(assignment, NotificationType.BEFORE_DEADLINE, beforeMinutes),
                     dueAt, beforeAt, now));
         } else {
             Instant lateFallbackAt = dueAt.minusSeconds(600);
             if (lateFallbackAt.isAfter(now) && lateFallbackAt.isBefore(dueAt)) {
                 schedules.add(new Notification(assignment.getUserId(), assignment.getId(), NotificationType.BEFORE_DEADLINE,
-                        10, "마감 임박 알림", assignment.getTitle() + " 마감까지 10분 남았습니다.",
+                        10, "마감 임박 알림", message(assignment, NotificationType.BEFORE_DEADLINE, 10),
                         dueAt, lateFallbackAt, now));
             }
         }
@@ -156,20 +156,20 @@ public class NotificationService {
                                Instant triggerAt, Instant now) {
         if (!triggerAt.isAfter(now) || !triggerAt.isBefore(assignment.getDueAt())) return;
         schedules.add(new Notification(assignment.getUserId(), assignment.getId(), type, offsetMinutes,
-                "마감 알림", assignment.getTitle() + " " + label(type) + "입니다.", assignment.getDueAt(), triggerAt, now));
+                "마감 알림", message(assignment, type, offsetMinutes), assignment.getDueAt(), triggerAt, now));
     }
 
     private static Instant at(LocalDate date, LocalTime time) {
         return date.atTime(time).atZone(KOREA_ZONE).toInstant();
     }
 
-    private static String label(NotificationType type) {
+    private static String message(Assignment assignment, NotificationType type, int offsetMinutes) {
         return switch (type) {
-            case D_MINUS_7 -> "마감까지 7일 남았습니다";
-            case D_MINUS_4 -> "마감까지 4일 남았습니다";
-            case D_MINUS_1 -> "마감이 내일입니다";
-            case D_DAY -> "오늘 마감입니다";
-            case BEFORE_DEADLINE -> "마감 임박";
+            case D_MINUS_7 -> assignment.getTitle() + " 마감까지 7일 남았습니다.";
+            case D_MINUS_4 -> assignment.getTitle() + " 마감까지 4일 남았습니다.";
+            case D_MINUS_1 -> assignment.getTitle() + " 마감이 내일입니다.";
+            case D_DAY -> assignment.getTitle() + " 마감이 오늘입니다.";
+            case BEFORE_DEADLINE -> assignment.getTitle() + " 마감까지 " + beforeLabel(offsetMinutes) + " 남았습니다.";
         };
     }
 
