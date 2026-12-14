@@ -163,7 +163,8 @@ public class AssignmentService {
         AssignmentBatchRequest previous = batchRequests.findByUserIdAndIdempotencyKey(userId, key).orElse(null);
         if (previous != null) return replay(userId, previous);
 
-        Instant now = Instant.now(clock);
+        // Match PostgreSQL timestamp precision so a replay returns the same creation and update times.
+        Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
         List<Assignment> toCreate = new ArrayList<>();
         java.util.Set<String> clientIds = new java.util.HashSet<>();
         for (AssignmentDtos.BatchItem item : request.assignments()) {
