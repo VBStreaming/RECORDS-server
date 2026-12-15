@@ -72,8 +72,9 @@ records:
   ai-extraction-enabled: ${AI_EXTRACTION_ENABLED:false}
   openai-api-key: ${OPENAI_API_KEY:}
   openai-admin-api-key: ${OPENAI_ADMIN_API_KEY:}
-  openai-model: ${OPENAI_MODEL:gpt-5-mini}
+  openai-model: ${OPENAI_MODEL:gpt-6.1-terra}
   openai-image-detail: ${OPENAI_IMAGE_DETAIL:high}
+  openai-reasoning-effort: ${OPENAI_REASONING_EFFORT:none}
   openai-max-output-tokens: ${OPENAI_MAX_OUTPUT_TOKENS:2000}
   # 0 disables the process-lifetime guard; set a positive value explicitly when needed.
   openai-max-requests: ${OPENAI_MAX_REQUESTS:0}

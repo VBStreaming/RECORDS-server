@@ -9,7 +9,7 @@ class RecordsPropertiesTest {
     @Test
     void zeroOpenAiRequestLimitMeansUnlimited() {
         RecordsProperties properties = new RecordsProperties(
-                List.of(), null, null, true, "key", null, null, null,
+                List.of(), null, null, true, "key", null, null, null, null,
                 0, 0, 0, 0, 0, 0, null, null, null, null, 0, null,
                 new RecordsProperties.NotificationsProperties(null, null, false, null, null, null));
 

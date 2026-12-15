@@ -13,6 +13,7 @@ public record RecordsProperties(
         String openaiAdminApiKey,
         String openaiModel,
         String openaiImageDetail,
+        String openaiReasoningEffort,
         int openaiMaxOutputTokens,
         int openaiMaxRequests,
         double openaiInputUsdPerMillion,
@@ -33,6 +34,7 @@ public record RecordsProperties(
         openaiAdminApiKey = openaiAdminApiKey == null ? "" : openaiAdminApiKey;
         openaiModel = openaiModel == null ? "gpt-5-nano" : openaiModel;
         openaiImageDetail = openaiImageDetail == null ? "high" : openaiImageDetail;
+        openaiReasoningEffort = openaiReasoningEffort == null || openaiReasoningEffort.isBlank() ? "none" : openaiReasoningEffort.trim();
         openaiMaxOutputTokens = openaiMaxOutputTokens == 0 ? 400 : openaiMaxOutputTokens;
         openaiMaxRequests = Math.max(openaiMaxRequests, 0);
         openaiInputUsdPerMillion = openaiInputUsdPerMillion <= 0 ? 0.05 : openaiInputUsdPerMillion;

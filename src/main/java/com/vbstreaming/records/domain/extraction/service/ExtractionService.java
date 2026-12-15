@@ -6,6 +6,7 @@ import com.vbstreaming.records.global.exception.Errors;
 import com.openai.client.OpenAIClient;
 import com.openai.client.okhttp.OpenAIOkHttpClient;
 import com.openai.core.JsonSchemaLocalValidation;
+import com.openai.errors.OpenAIServiceException;
 import com.openai.errors.RateLimitException;
 import com.openai.models.Reasoning;
 import com.openai.models.ReasoningEffort;
@@ -27,10 +28,13 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import jakarta.annotation.PreDestroy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 public class ExtractionService {
+    private static final Logger log = LoggerFactory.getLogger(ExtractionService.class);
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private final ImagePreprocessor preprocessor;
     private final RecordsProperties properties;
@@ -91,7 +95,7 @@ public class ExtractionService {
                             + "불명확한 값은 null로 두고 needsReview를 true로 설정하며 warnings에 이유를 적으세요. 과제를 저장하지 마세요.")
                     .inputOfResponse(List.of(ResponseInputItem.ofEasyInputMessage(input)))
                     .text(AiPayload.class, JsonSchemaLocalValidation.YES)
-                    .reasoning(Reasoning.builder().effort(ReasoningEffort.MINIMAL).build())
+                    .reasoning(Reasoning.builder().effort(ReasoningEffort.of(properties.openaiReasoningEffort())).build())
                     .maxOutputTokens(properties.openaiMaxOutputTokens())
                     .store(false)
                     .build();
@@ -109,13 +113,32 @@ public class ExtractionService {
             usageMetrics.recordSuccess(startedAtNanos, result.summary().totalAssignments());
             return result;
         } catch (RateLimitException ex) {
+            logOpenAiFailure(ex);
             usageMetrics.recordFailure(startedAtNanos, "rate_limit");
             throw Errors.rateLimited();
         } catch (RuntimeException ex) {
+            logOpenAiFailure(ex);
             usageMetrics.recordFailure(startedAtNanos, "failed");
             if (ex instanceof com.vbstreaming.records.global.exception.ApplicationException app) throw app;
             throw Errors.extractionFailed();
         }
+    }
+
+    private static void logOpenAiFailure(RuntimeException ex) {
+        if (ex instanceof com.vbstreaming.records.global.exception.ApplicationException) return;
+        if (ex instanceof OpenAIServiceException service) {
+            log.warn("OpenAI extraction failed: type={} status={} message={}", ex.getClass().getSimpleName(),
+                    service.statusCode(), safeLogText(service.getMessage(), 500));
+        } else {
+            log.warn("OpenAI extraction failed: type={} message={}", ex.getClass().getName(),
+                    safeLogText(ex.getMessage(), 300));
+        }
+    }
+
+    private static String safeLogText(String value, int maxLength) {
+        if (value == null) return "";
+        String text = value.replaceAll("\\s+", " ").replaceAll("sk-[A-Za-z0-9_*.-]+", "sk-***").trim();
+        return text.length() <= maxLength ? text : text.substring(0, maxLength);
     }
 
     @PreDestroy
